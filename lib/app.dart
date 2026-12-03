@@ -81,7 +81,7 @@ class _DeepSeekGlassAppState extends State<DeepSeekGlassApp> {
           home: ListenableBuilder(
             listenable: _controller,
             builder: (BuildContext context, Widget? _) {
-              if (!_controller.hasApiKey) {
+              if (!_controller.hasApiKey && !_controller.settings.skipOnboarding) {
                 return OnboardingScreen(controller: _controller);
               }
               return ChatScreen(controller: _controller);

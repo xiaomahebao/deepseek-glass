@@ -22,6 +22,7 @@ class AppSettings {
     this.streaming = true,
     this.showUsage = true,
     this.revealReasoningByDefault = false,
+    this.skipOnboarding = false,
   });
 
   final String baseUrl;
@@ -36,6 +37,9 @@ class AppSettings {
   final bool streaming;
   final bool showUsage;
   final bool revealReasoningByDefault;
+
+  /// 用户选择「先看看界面」，没填 Key 也进主界面。
+  final bool skipOnboarding;
 
   /// 实际请求用的模型：开了深度思考就走 reasoner。
   String get effectiveModel => deepThink ? 'deepseek-reasoner' : model;
@@ -53,6 +57,7 @@ class AppSettings {
     bool? streaming,
     bool? showUsage,
     bool? revealReasoningByDefault,
+    bool? skipOnboarding,
   }) =>
       AppSettings(
         baseUrl: baseUrl ?? this.baseUrl,
@@ -68,6 +73,7 @@ class AppSettings {
         showUsage: showUsage ?? this.showUsage,
         revealReasoningByDefault:
             revealReasoningByDefault ?? this.revealReasoningByDefault,
+        skipOnboarding: skipOnboarding ?? this.skipOnboarding,
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -83,6 +89,7 @@ class AppSettings {
         'streaming': streaming,
         'showUsage': showUsage,
         'revealReasoningByDefault': revealReasoningByDefault,
+        'skipOnboarding': skipOnboarding,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -106,6 +113,7 @@ class AppSettings {
       showUsage: (json['showUsage'] as bool?) ?? defaults.showUsage,
       revealReasoningByDefault: (json['revealReasoningByDefault'] as bool?) ??
           defaults.revealReasoningByDefault,
+      skipOnboarding: (json['skipOnboarding'] as bool?) ?? defaults.skipOnboarding,
     );
   }
 

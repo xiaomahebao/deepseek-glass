@@ -161,7 +161,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 28),
+                const SizedBox(height: 14),
+                Center(
+                  child: TextButton(
+                    onPressed: () => widget.controller.saveSettings(
+                      widget.controller.settings.copyWith(skipOnboarding: true),
+                    ),
+                    style: TextButton.styleFrom(
+                      foregroundColor: c.textSecondary,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    ),
+                    child: const Text(
+                      '先不填，进去看看界面',
+                      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
                 _line(c, Icons.lock_outline, 'Key 只保存在本机系统密钥库'),
                 const SizedBox(height: 10),
                 _line(c, Icons.cloud_off_outlined, '请求直连 api.deepseek.com，不经第三方'),
