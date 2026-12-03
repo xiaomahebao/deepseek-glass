@@ -68,9 +68,14 @@ class _DeepSeekGlassAppState extends State<DeepSeekGlassApp> {
             Locale('en', 'US'),
           ],
           locale: const Locale('zh', 'CN'),
-          builder: (BuildContext context, Widget? child) => CupertinoTheme(
-            data: const CupertinoThemeData(primaryColor: kAccentColor),
-            child: child ?? const SizedBox.shrink(),
+          // GlassScaffold 不是 Material 的 Scaffold，Text 没有 Material 祖先时
+          // Flutter 会给文字打黄色下划线警告。这里补一层透明 Material 消除它。
+          builder: (BuildContext context, Widget? child) => Material(
+            type: MaterialType.transparency,
+            child: CupertinoTheme(
+              data: const CupertinoThemeData(primaryColor: kAccentColor),
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
           home: ListenableBuilder(
             listenable: _controller,
