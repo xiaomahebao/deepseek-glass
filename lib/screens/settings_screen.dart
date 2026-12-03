@@ -269,9 +269,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: 26),
               Center(
-                child: Text(
-                  'DeepSeek Glass v1.2.0',
-                  style: TextStyle(fontSize: 11.5, color: d.textTertiary),
+                child: Column(
+                  children: <Widget>[
+                    Text(
+                      'DeepSeek Glass v1.2.1',
+                      style: TextStyle(fontSize: 11.5, color: d.textTertiary),
+                    ),
+                    const SizedBox(height: 4),
+                    // 诊断信息：装错包或布局异常时，这行数值能直接定位原因
+                    Text(
+                      '状态栏 ${MediaQuery.paddingOf(context).top.toStringAsFixed(1)}'
+                      ' · 底栏 ${MediaQuery.paddingOf(context).bottom.toStringAsFixed(1)}'
+                      ' · 屏 ${MediaQuery.sizeOf(context).width.toStringAsFixed(0)}x'
+                      '${MediaQuery.sizeOf(context).height.toStringAsFixed(0)}'
+                      ' · DPR ${MediaQuery.devicePixelRatioOf(context).toStringAsFixed(2)}',
+                      style: TextStyle(fontSize: 10, color: d.textTertiary),
+                    ),
+                  ],
                 ),
               ),
             ],
