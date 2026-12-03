@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -132,7 +133,7 @@ class _ChatScreenState extends State<ChatScreen> {
               GlassIconButton(
                 icon: Icon(Icons.tune_rounded, size: 20, color: c.textSecondary),
                 onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
+                  CupertinoPageRoute<void>(
                     builder: (BuildContext _) =>
                         SettingsScreen(controller: widget.controller),
                   ),
@@ -188,26 +189,58 @@ class _ChatScreenState extends State<ChatScreen> {
                         )
                       : ListView.builder(
                           controller: _scroll,
+                          physics: const BouncingScrollPhysics(
+                            parent: AlwaysScrollableScrollPhysics(),
+                          ),
                           padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
                           itemCount: messages.length,
                           itemBuilder: (BuildContext context, int index) {
                             final ChatMessage message = messages[index];
                             final bool last = index == messages.length - 1;
-                            return MessageBubble(
+                            return _MessageEntrance(
                               key: ValueKey<String>(message.id),
-                              message: message,
-                              isLast: last,
-                              onCopy: () => _copy(context, message.content),
-                              onRegenerate: last ? widget.controller.regenerate : null,
-                              onDelete: () => widget.controller.deleteMessage(message.id),
+                              child: GestureDetector(
+                                onLongPress: () => _longPressMessage(context, message),
+                                child: MessageBubble(
+                                  message: message,
+                                  isLast: last,
+                                  onCopy: () => _copy(context, message.content),
+                                  onRegenerate:
+                                      last ? widget.controller.regenerate : null,
+                                  onDelete: () =>
+                                      widget.controller.deleteMessage(message.id),
+                                ),
+                              ),
                             );
                           },
                         ),
                 ),
+                if (!_followBottom && messages.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 16),
+                        child: _ScrollToBottom(
+                          onTap: () {
+                            setState(() => _followBottom = true);
+                            if (!_scroll.hasClients) return;
+                            _scroll.animateTo(
+                              _scroll.position.maxScrollExtent,
+                              duration: const Duration(milliseconds: 320),
+                              curve: Curves.easeOutCubic,
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
                 ChatInputBar(
                   controller: widget.controller,
                   textController: _input,
                   onSend: (String text) {
+                    HapticFeedback.mediumImpact();
                     _followBottom = true;
                     widget.controller.send(text);
                   },
@@ -279,6 +312,41 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
       ];
     });
+  }
+
+  Future<void> _longPressMessage(BuildContext context, ChatMessage message) async {
+    HapticFeedback.mediumImpact();
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (BuildContext ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              _SheetAction(
+                icon: Icons.copy_rounded,
+                label: '复制',
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _copy(context, message.content);
+                },
+              ),
+              _SheetAction(
+                icon: Icons.delete_outline_rounded,
+                label: '删除这条消息',
+                destructive: true,
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  widget.controller.deleteMessage(message.id);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _copy(BuildContext context, String text) async {
@@ -434,6 +502,96 @@ class _Suggestion extends StatelessWidget {
             ),
             Icon(Icons.arrow_outward_rounded, size: 15, color: colors.textTertiary),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+
+/// 消息进入动画：轻微上浮 + 淡入，easeOutCubic，260ms。
+class _MessageEntrance extends StatelessWidget {
+  const _MessageEntrance({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      builder: (BuildContext context, double v, Widget? c) => Opacity(
+        opacity: v,
+        child: Transform.translate(offset: Offset(0, (1 - v) * 10), child: c),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// 回到底部小圆钮。
+class _ScrollToBottom extends StatelessWidget {
+  const _ScrollToBottom({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final DSColors c = DSColors.of(context);
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: c.surface2,
+          shape: BoxShape.circle,
+          border: Border.all(color: c.divider),
+        ),
+        child: Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: c.textSecondary),
+      ),
+    );
+  }
+}
+
+/// 长按弹出的操作行。
+class _SheetAction extends StatelessWidget {
+  const _SheetAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.destructive = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool destructive;
+
+  @override
+  Widget build(BuildContext context) {
+    final DSColors c = DSColors.of(context);
+    final Color fg = destructive ? c.error : c.textPrimary;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+          decoration: BoxDecoration(
+            color: c.surface1,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: c.divider),
+          ),
+          child: Row(
+            children: <Widget>[
+              Icon(icon, size: 19, color: fg),
+              const SizedBox(width: 12),
+              Text(label, style: TextStyle(fontSize: 15, color: fg)),
+            ],
+          ),
         ),
       ),
     );

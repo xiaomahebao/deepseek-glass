@@ -74,7 +74,8 @@ class _ConversationSheet extends StatelessWidget {
                           ),
                         ),
                       )
-                    : ListView(
+                    : GlassSwipeActionScope(
+                        child: ListView(
                         padding: EdgeInsets.zero,
                         children: <Widget>[
                           GlassGroupedSection(
@@ -95,6 +96,7 @@ class _ConversationSheet extends StatelessWidget {
                             ],
                           ),
                         ],
+                      ),
                       ),
               ),
             ],
@@ -132,6 +134,15 @@ class _ConversationRow extends StatelessWidget {
                 : Colors.black.withValues(alpha: 0.03))
             : Colors.transparent,
         child: GlassListTile(
+          trailingSwipeActions: <GlassSwipeAction>[
+            GlassSwipeAction(
+              icon: const Icon(Icons.delete_outline_rounded, size: 20),
+              label: const Text('删除'),
+              isDestructive: true,
+              onTap: () => controller.deleteConversation(conversation.id),
+            ),
+          ],
+          onDismissed: () => controller.deleteConversation(conversation.id),
           leading: Icon(
             conversation.pinned
                 ? Icons.push_pin_rounded
