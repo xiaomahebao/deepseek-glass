@@ -3,6 +3,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../models/conversation.dart';
 import '../state/app_controller.dart';
+import 'pressable.dart';
 
 /// 打开会话列表抽屉。
 Future<void> showConversationDrawer(
@@ -125,7 +126,7 @@ class _ConversationRow extends StatelessWidget {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool dark = Theme.of(context).brightness == Brightness.dark;
 
-    return GestureDetector(
+    return Pressable(
       onLongPress: () => _showActions(context),
       child: Container(
         color: isCurrent
@@ -199,35 +200,53 @@ class _ConversationRow extends StatelessWidget {
   }
 
   Future<void> _showActions(BuildContext context) async {
-    await showDialog<void>(
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    await showModalBottomSheet<void>(
       context: context,
-      builder: (BuildContext ctx) => SimpleDialog(
-        children: <Widget>[
-          SimpleDialogOption(
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              _rename(context);
-            },
-            child: const Text('重命名'),
+      backgroundColor: Colors.transparent,
+      builder: (BuildContext ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              _SheetAction(
+                icon: Icons.edit_outlined,
+                label: '重命名',
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _rename(context);
+                },
+              ),
+              _SheetAction(
+                icon: conversation.pinned
+                    ? Icons.push_pin_outlined
+                    : Icons.push_pin_rounded,
+                label: conversation.pinned ? '取消置顶' : '置顶',
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  controller.pinConversation(conversation.id, !conversation.pinned);
+                },
+              ),
+              _SheetAction(
+                icon: Icons.delete_outline_rounded,
+                label: '删除',
+                destructive: true,
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _delete(context);
+                },
+              ),
+              const SizedBox(height: 4),
+              Text(
+                conversation.displayTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11.5, color: scheme.onSurface.withValues(alpha: 0.4)),
+              ),
+            ],
           ),
-          SimpleDialogOption(
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              controller.pinConversation(
-                conversation.id,
-                !conversation.pinned,
-              );
-            },
-            child: Text(conversation.pinned ? '取消置顶' : '置顶'),
-          ),
-          SimpleDialogOption(
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              _delete(context);
-            },
-            child: const Text('删除', style: TextStyle(color: Colors.red)),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -281,6 +300,53 @@ class _ConversationRow extends StatelessWidget {
           },
         ),
       ],
+    );
+  }
+}
+
+
+class _SheetAction extends StatelessWidget {
+  const _SheetAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.destructive = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool destructive;
+
+  @override
+  Widget build(BuildContext context) {
+    final Brightness b = Theme.of(context).brightness;
+    final Color surface = b == Brightness.dark ? const Color(0xFF1A1B1E) : const Color(0xFFF5F6F8);
+    final Color divider = b == Brightness.dark ? const Color(0xFF2E2F33) : const Color(0xFFE4E6EB);
+    final Color fg = destructive
+        ? const Color(0xFFE5484D)
+        : (b == Brightness.dark ? const Color(0xFFECECEC) : const Color(0xFF1A1B1E));
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Pressable(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+          decoration: BoxDecoration(
+            color: surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: divider),
+          ),
+          child: Row(
+            children: <Widget>[
+              Icon(icon, size: 19, color: fg),
+              const SizedBox(width: 12),
+              Text(label, style: TextStyle(fontSize: 15, color: fg)),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

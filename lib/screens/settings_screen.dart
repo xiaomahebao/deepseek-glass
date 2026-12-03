@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
@@ -46,14 +47,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(edit.text),
-            child: const Text('保存'),
-          ),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('取消')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(edit.text), child: const Text('保存')),
         ],
       ),
     );
@@ -68,18 +63,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _checkResult = null;
     });
     await c.refreshBalance();
+    await c.refreshModels();
     if (!mounted) return;
     setState(() {
       _checking = false;
-      _checkResult = c.balance.isAvailable
-          ? '连接正常 · 余额 ${c.balance.toppedUpBalance}'
-          : '连接失败，检查 Key 或网络';
+      _checkResult = c.balance.isAvailable ? '正常' : '失败';
     });
   }
 
   Future<void> _editSystemPrompt() async {
-    final TextEditingController edit =
-        TextEditingController(text: c.settings.systemPrompt);
+    final TextEditingController edit = TextEditingController(text: c.settings.systemPrompt);
     final String? result = await showDialog<String>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
@@ -92,20 +85,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           decoration: const InputDecoration(hintText: '例如：你是一名严谨的技术顾问'),
         ),
         actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(edit.text),
-            child: const Text('保存'),
-          ),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('取消')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(edit.text), child: const Text('保存')),
         ],
       ),
     );
-    if (result != null) {
-      await _save(c.settings.copyWith(systemPrompt: result));
-    }
+    if (result != null) await _save(c.settings.copyWith(systemPrompt: result));
   }
 
   @override
@@ -113,108 +98,94 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return ListenableBuilder(
       listenable: c,
       builder: (BuildContext context, Widget? _) {
+        final DSColors d = DSColors.of(context);
         final AppSettings s = c.settings;
-        // appBar 的真实高度 = 工具栏 44 + 状态栏高度；系统不上报时兜底 28
-        final double realTop = MediaQuery.paddingOf(context).top;
-        final double fallbackTop = realTop > 8 ? 0 : 28;
-        final double barTotalHeight = 44 + (realTop > 8 ? realTop : 28);
+        // GlassScaffold 不会给 body 让位，这里自己留出「状态栏 + 工具栏」
+        final double systemTop = MediaQuery.paddingOf(context).top;
+        final double topSpace = (systemTop > 8 ? systemTop : 28) + 44;
+
         return GlassScaffold(
-          appBarHeight: barTotalHeight,
-          background: _wallpaper(s),
+          background: ColoredBox(color: d.canvas),
           contentAwareBrightness: true,
-          appBar: Padding(
-            padding: EdgeInsets.only(top: fallbackTop),
-            child: GlassAppBar(
-            title: const Text(
+          appBar: GlassAppBar(
+            title: Text(
               '设置',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: d.textPrimary),
             ),
             actions: <Widget>[
               GlassIconButton(
-                icon: const Icon(Icons.close_rounded, size: 20),
+                icon: Icon(Icons.close_rounded, size: 20, color: d.textSecondary),
                 onPressed: () => Navigator.of(context).maybePop(),
               ),
             ],
           ),
-          ),
-          body: Material(
-            type: MaterialType.transparency,
-            child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+          body: ListView(
+            padding: EdgeInsets.fromLTRB(16, topSpace + 8, 16, 40),
             children: <Widget>[
-              GlassGroupedSection(
-                surfaceStyle: GlassSurfaceStyle.solid,
-                header: const Text('账号与密钥'),
+              _Section(
+                colors: d,
+                header: '账号与密钥',
                 children: <Widget>[
-                  GlassListTile(
-                    leading: const Icon(Icons.vpn_key_outlined, size: 19),
-                    title: const Text('API Key'),
-                    trailing: Text(
-                      c.hasApiKey ? '已配置' : '未配置',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: c.hasApiKey
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context).colorScheme.error,
-                      ),
-                    ),
+                  _Row(
+                    colors: d,
+                    icon: Icons.vpn_key_outlined,
+                    title: 'API Key',
+                    value: c.hasApiKey ? '已配置' : '未配置',
+                    valueColor: c.hasApiKey ? DSColors.blue : d.error,
                     onTap: _editApiKey,
                   ),
-                  GlassListTile(
-                    leading: const Icon(Icons.wifi_tethering, size: 19),
-                    title: const Text('测试连接'),
-                    trailing: _checking
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                  _Row(
+                    colors: d,
+                    icon: Icons.wifi_tethering,
+                    title: '测试连接',
+                    value: _checking ? '检测中…' : (_checkResult ?? '点击检测'),
+                    trailingWidget: _checking
+                        ? SizedBox(
+                            width: 15,
+                            height: 15,
+                            child: CupertinoActivityIndicator(color: d.textTertiary),
                           )
-                        : Text(
-                            _checkResult ?? '点击检测',
-                            style: const TextStyle(fontSize: 12.5),
-                          ),
+                        : null,
                     onTap: _checking ? null : _testConnection,
                   ),
-                  GlassListTile(
-                    leading: const Icon(Icons.account_balance_wallet_outlined, size: 19),
-                    title: const Text('账户余额'),
-                    trailing: Text(
-                      c.balance.isAvailable
-                          ? '¥ ${c.balance.toppedUpBalance}'
-                          : '未查询',
-                      style: const TextStyle(fontSize: 13),
-                    ),
+                  _Row(
+                    colors: d,
+                    icon: Icons.account_balance_wallet_outlined,
+                    title: '账户余额',
+                    value: c.balance.isAvailable ? '¥ ${c.balance.toppedUpBalance}' : '未查询',
+                    onTap: c.refreshBalance,
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
-              GlassGroupedSection(
-                surfaceStyle: GlassSurfaceStyle.solid,
-                header: const Text('模型与生成'),
+              const SizedBox(height: 20),
+              _Section(
+                colors: d,
+                header: '模型与生成',
                 children: <Widget>[
-                  GlassListTile(
-                    leading: const Icon(Icons.memory_rounded, size: 19),
-                    title: const Text('模型'),
-                    trailing: Text(
-                      c.models
-                              .where((DeepSeekModel m) => m.id == s.model)
-                              .map((DeepSeekModel m) => m.label)
-                              .firstOrNull ??
-                          s.model,
-                      style: const TextStyle(fontSize: 13),
-                    ),
+                  _Row(
+                    colors: d,
+                    icon: Icons.memory_rounded,
+                    title: '模型',
+                    value: c.models
+                            .where((DeepSeekModel m) => m.id == s.model)
+                            .map((DeepSeekModel m) => m.label)
+                            .firstOrNull ??
+                        s.model,
                     onTap: () => _pickModel(s),
                   ),
-                  GlassListTile(
-                    leading: const Icon(Icons.auto_awesome, size: 19),
-                    title: const Text('深度思考'),
-                    trailing: GlassSwitch(
+                  _Row(
+                    colors: d,
+                    icon: Icons.auto_awesome,
+                    title: '深度思考',
+                    trailingWidget: CupertinoSwitch(
                       value: s.deepThink,
-                      onChanged: (bool v) =>
-                          _save(s.copyWith(deepThink: v)),
+                      activeTrackColor: DSColors.blue,
+                      onChanged: (bool v) => _save(s.copyWith(deepThink: v)),
                     ),
+                    onTap: () => _save(s.copyWith(deepThink: !s.deepThink)),
                   ),
-                  _SliderTile(
+                  _SliderRow(
+                    colors: d,
                     icon: Icons.thermostat_rounded,
                     label: '温度',
                     valueText: s.temperature.toStringAsFixed(1),
@@ -223,7 +194,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     max: 2,
                     onChanged: (double v) => _save(s.copyWith(temperature: v)),
                   ),
-                  _SliderTile(
+                  _SliderRow(
+                    colors: d,
                     icon: Icons.history_rounded,
                     label: '上下文条数',
                     valueText: '${s.contextMessages}',
@@ -231,103 +203,78 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     min: 4,
                     max: 60,
                     divisions: 14,
-                    onChanged: (double v) =>
-                        _save(s.copyWith(contextMessages: v.round())),
+                    onChanged: (double v) => _save(s.copyWith(contextMessages: v.round())),
                   ),
-                  GlassListTile(
-                    leading: const Icon(Icons.tune_rounded, size: 19),
-                    title: const Text('系统提示词'),
-                    trailing: Icon(
-                      Icons.chevron_right_rounded,
-                      size: 18,
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurface
-                          .withValues(alpha: 0.35),
-                    ),
+                  _Row(
+                    colors: d,
+                    icon: Icons.tune_rounded,
+                    title: '系统提示词',
+                    trailingIcon: Icons.chevron_right_rounded,
                     onTap: _editSystemPrompt,
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
-              GlassGroupedSection(
-                surfaceStyle: GlassSurfaceStyle.solid,
-                header: const Text('外观'),
+              const SizedBox(height: 20),
+              _Section(
+                colors: d,
+                header: '外观',
                 children: <Widget>[
                   for (final AppThemeMode mode in AppThemeMode.values)
-                    GlassListTile(
-                      leading: Icon(
-                        switch (mode) {
-                          AppThemeMode.system => Icons.brightness_auto_rounded,
-                          AppThemeMode.light => Icons.light_mode_rounded,
-                          AppThemeMode.dark => Icons.dark_mode_rounded,
-                        },
-                        size: 19,
-                      ),
-                      title: Text(switch (mode) {
+                    _Row(
+                      colors: d,
+                      icon: switch (mode) {
+                        AppThemeMode.system => Icons.brightness_auto_rounded,
+                        AppThemeMode.light => Icons.light_mode_rounded,
+                        AppThemeMode.dark => Icons.dark_mode_rounded,
+                      },
+                      title: switch (mode) {
                         AppThemeMode.system => '跟随系统',
                         AppThemeMode.light => '浅色',
                         AppThemeMode.dark => '深色',
-                      }),
-                      trailing: s.themeMode == mode
-                          ? Icon(
-                              Icons.check_rounded,
-                              size: 18,
-                              color: Theme.of(context).colorScheme.primary,
-                            )
-                          : null,
+                      },
+                      trailingIcon: s.themeMode == mode ? Icons.check_rounded : null,
+                      trailingColor: DSColors.blue,
                       onTap: () => _save(s.copyWith(themeMode: mode)),
                     ),
                 ],
               ),
               const SizedBox(height: 14),
               _WallpaperPicker(
+                colors: d,
                 selected: s.wallpaperIndex,
                 onSelect: (int i) => _save(s.copyWith(wallpaperIndex: i)),
               ),
-              const SizedBox(height: 18),
-              GlassGroupedSection(
-                surfaceStyle: GlassSurfaceStyle.solid,
+              const SizedBox(height: 20),
+              _Section(
+                colors: d,
                 children: <Widget>[
-                  GlassListTile(
-                    leading: const Icon(Icons.key_rounded, size: 19),
-                    title: const Text('重新填写 API Key'),
+                  _Row(
+                    colors: d,
+                    icon: Icons.key_rounded,
+                    title: '重新填写 API Key',
                     onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (BuildContext _) =>
-                            OnboardingScreen(controller: c),
+                      CupertinoPageRoute<void>(
+                        builder: (BuildContext _) => OnboardingScreen(controller: c),
                       ),
                     ),
                   ),
-                  GlassListTile(
-                    leading: Icon(
-                      Icons.delete_forever_rounded,
-                      size: 19,
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                    title: Text(
-                      '清空全部对话',
-                      style: TextStyle(color: Theme.of(context).colorScheme.error),
-                    ),
+                  _Row(
+                    colors: d,
+                    icon: Icons.delete_forever_rounded,
+                    title: '清空全部对话',
+                    danger: true,
                     onTap: _confirmClear,
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 26),
               Center(
                 child: Text(
-                  'DeepSeek Glass v1.1.2 · build 5',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: Theme.of(context)
-                        .colorScheme
-                        .onSurface
-                        .withValues(alpha: 0.3),
-                  ),
+                  'DeepSeek Glass v1.2.0',
+                  style: TextStyle(fontSize: 11.5, color: d.textTertiary),
                 ),
               ),
             ],
-            ),
           ),
         );
       },
@@ -335,86 +282,87 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _pickModel(AppSettings s) async {
-    // 打开前先按当前 Key 刷新一次，拉不到的模型不会出现在列表里
     await c.refreshModels();
     if (!mounted) return;
-
-    await showDialog<void>(
+    await showModalBottomSheet<void>(
       context: context,
-      builder: (BuildContext ctx) => StatefulBuilder(
-        builder: (BuildContext ctx, StateSetter setLocal) {
-          final List<DeepSeekModel> list = c.models;
-          return SimpleDialog(
-            title: const Text('选择模型'),
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text(
-                  '按当前 API Key 拉取，共 ${list.length} 个',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
-                ),
-              ),
-              const SizedBox(height: 6),
-              for (final DeepSeekModel m in list)
-                SimpleDialogOption(
-                  onPressed: () {
-                    Navigator.of(ctx).pop();
-                    _save(s.copyWith(model: m.id));
-                  },
-                  child: Row(
+      backgroundColor: Colors.transparent,
+      builder: (BuildContext ctx) {
+        final DSColors d = DSColors.of(ctx);
+        return StatefulBuilder(
+          builder: (BuildContext ctx, StateSetter setLocal) {
+            final List<DeepSeekModel> list = c.models;
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: d.surface1,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: d.divider),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                        child: Row(
                           children: <Widget>[
-                            Text(m.label, style: const TextStyle(fontSize: 15)),
-                            Text(
-                              m.id,
-                              style: const TextStyle(fontSize: 11.5, color: Colors.grey),
-                            ),
+                            Text('选择模型',
+                                style: TextStyle(
+                                    fontSize: 15, fontWeight: FontWeight.w600, color: d.textPrimary)),
+                            const Spacer(),
+                            Text('${list.length} 个', style: TextStyle(fontSize: 12, color: d.textTertiary)),
                           ],
                         ),
                       ),
-                      if (s.model == m.id)
-                        Icon(
-                          Icons.check_rounded,
-                          size: 18,
-                          color: Theme.of(ctx).colorScheme.primary,
+                      Flexible(
+                        child: ListView(
+                          shrinkWrap: true,
+                          children: <Widget>[
+                            for (final DeepSeekModel m in list)
+                              _Row(
+                                colors: d,
+                                icon: Icons.memory_rounded,
+                                title: m.label,
+                                value: m.id,
+                                trailingIcon: s.model == m.id ? Icons.check_rounded : null,
+                                trailingColor: DSColors.blue,
+                                onTap: () {
+                                  Navigator.of(ctx).pop();
+                                  _save(s.copyWith(model: m.id));
+                                },
+                              ),
+                          ],
                         ),
+                      ),
+                      Divider(height: 1, color: d.divider),
+                      _Row(
+                        colors: d,
+                        icon: Icons.refresh_rounded,
+                        title: '刷新模型列表',
+                        onTap: () async {
+                          await c.refreshModels();
+                          if (ctx.mounted) setLocal(() {});
+                        },
+                      ),
+                      _Row(
+                        colors: d,
+                        icon: Icons.keyboard_alt_outlined,
+                        title: '手动输入模型名',
+                        onTap: () {
+                          Navigator.of(ctx).pop();
+                          _manualModel(s);
+                        },
+                      ),
                     ],
                   ),
                 ),
-              const Divider(height: 12),
-              SimpleDialogOption(
-                onPressed: () async {
-                  await c.refreshModels();
-                  if (ctx.mounted) setLocal(() {});
-                },
-                child: const Row(
-                  children: <Widget>[
-                    Icon(Icons.refresh_rounded, size: 18),
-                    SizedBox(width: 8),
-                    Text('刷新模型列表', style: TextStyle(fontSize: 14)),
-                  ],
-                ),
               ),
-              SimpleDialogOption(
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                  _manualModel(s);
-                },
-                child: const Row(
-                  children: <Widget>[
-                    Icon(Icons.keyboard_alt_outlined, size: 18),
-                    SizedBox(width: 8),
-                    Text('手动输入模型名', style: TextStyle(fontSize: 14)),
-                  ],
-                ),
-              ),
-            ],
-          );
-        },
-      ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -434,10 +382,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         actions: <Widget>[
           TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('取消')),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(edit.text),
-            child: const Text('保存'),
-          ),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(edit.text), child: const Text('保存')),
         ],
       ),
     );
@@ -452,10 +397,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       title: '清空全部对话？',
       message: '所有历史记录会从这台设备上删除，无法恢复。',
       actions: <GlassDialogAction>[
-        GlassDialogAction(
-          label: '取消',
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        GlassDialogAction(label: '取消', onPressed: () => Navigator.of(context).pop()),
         GlassDialogAction(
           label: '清空',
           isDestructive: true,
@@ -467,26 +409,129 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ],
     );
   }
+}
 
-  Widget _wallpaper(AppSettings s) {
-    if (s.wallpaperIndex <= 0) {
-      return ColoredBox(color: DSColors.of(context).canvas);
-    }
-    final AppWallpaper wp = kWallpapers[s.wallpaperIndex % kWallpapers.length];
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: wp.colors,
-          begin: wp.begin ?? Alignment.topLeft,
-          end: wp.end ?? Alignment.bottomRight,
+/// 分组容器：圆角卡片 + 分隔线。
+class _Section extends StatelessWidget {
+  const _Section({required this.colors, required this.children, this.header});
+
+  final DSColors colors;
+  final List<Widget> children;
+  final String? header;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        if (header != null)
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            child: Text(
+              header!,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.3,
+                color: colors.textTertiary,
+              ),
+            ),
+          ),
+        Container(
+          decoration: BoxDecoration(
+            color: colors.surface1,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: colors.divider),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: <Widget>[
+              for (int i = 0; i < children.length; i++) ...<Widget>[
+                if (i > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 50),
+                    child: Divider(height: 1, thickness: 1, color: colors.divider),
+                  ),
+                children[i],
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 一行：图标 + 标题 + 右侧值/控件，整行可点，带按压缩放。
+class _Row extends StatelessWidget {
+  const _Row({
+    required this.colors,
+    required this.icon,
+    required this.title,
+    this.value,
+    this.valueColor,
+    this.trailingWidget,
+    this.trailingIcon,
+    this.trailingColor,
+    this.onTap,
+    this.danger = false,
+  });
+
+  final DSColors colors;
+  final IconData icon;
+  final String title;
+  final String? value;
+  final Color? valueColor;
+  final Widget? trailingWidget;
+  final IconData? trailingIcon;
+  final Color? trailingColor;
+  final VoidCallback? onTap;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color fg = danger ? colors.error : colors.textPrimary;
+    return Pressable(
+      onTap: onTap,
+      scale: 0.985,
+      opacity: 0.6,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        child: Row(
+          children: <Widget>[
+            Icon(icon, size: 19, color: danger ? colors.error : colors.textSecondary),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(title, style: TextStyle(fontSize: 15, color: fg)),
+            ),
+            if (value != null)
+              Flexible(
+                child: Text(
+                  value!,
+                  textAlign: TextAlign.right,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: valueColor ?? colors.textTertiary,
+                  ),
+                ),
+              ),
+            if (trailingWidget != null) trailingWidget!,
+            if (trailingIcon != null) ...<Widget>[
+              const SizedBox(width: 4),
+              Icon(trailingIcon, size: 18, color: trailingColor ?? colors.textTertiary),
+            ],
+          ],
         ),
       ),
     );
   }
 }
 
-class _SliderTile extends StatelessWidget {
-  const _SliderTile({
+class _SliderRow extends StatelessWidget {
+  const _SliderRow({
+    required this.colors,
     required this.icon,
     required this.label,
     required this.valueText,
@@ -497,6 +542,7 @@ class _SliderTile extends StatelessWidget {
     this.divisions,
   });
 
+  final DSColors colors;
   final IconData icon;
   final String label;
   final String valueText;
@@ -509,33 +555,33 @@ class _SliderTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 6, 10, 2),
+      padding: const EdgeInsets.fromLTRB(14, 10, 8, 4),
       child: Column(
         children: <Widget>[
           Row(
             children: <Widget>[
-              Icon(icon, size: 19),
+              Icon(icon, size: 19, color: colors.textSecondary),
               const SizedBox(width: 14),
-              Text(label, style: const TextStyle(fontSize: 15)),
+              Text(label, style: TextStyle(fontSize: 15, color: colors.textPrimary)),
               const Spacer(),
-              Text(
-                valueText,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Theme.of(context)
-                      .colorScheme
-                      .onSurface
-                      .withValues(alpha: 0.55),
-                ),
-              ),
+              Text(valueText, style: TextStyle(fontSize: 13.5, color: colors.textTertiary)),
             ],
           ),
-          Slider(
-            value: value.clamp(min, max),
-            min: min,
-            max: max,
-            divisions: divisions,
-            onChanged: onChanged,
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              activeTrackColor: DSColors.blue,
+              inactiveTrackColor: colors.surface3,
+              thumbColor: DSColors.blue,
+              overlayColor: DSColors.blue.withValues(alpha: 0.15),
+              trackHeight: 3,
+            ),
+            child: Slider(
+              value: value.clamp(min, max),
+              min: min,
+              max: max,
+              divisions: divisions,
+              onChanged: onChanged,
+            ),
           ),
         ],
       ),
@@ -544,18 +590,23 @@ class _SliderTile extends StatelessWidget {
 }
 
 class _WallpaperPicker extends StatelessWidget {
-  const _WallpaperPicker({required this.selected, required this.onSelect});
+  const _WallpaperPicker({
+    required this.colors,
+    required this.selected,
+    required this.onSelect,
+  });
 
+  final DSColors colors;
   final int selected;
   final ValueChanged<int> onSelect;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 84,
+      height: 86,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 2),
         itemCount: kWallpapers.length,
         separatorBuilder: (_, __) => const SizedBox(width: 10),
         itemBuilder: (BuildContext context, int i) {
@@ -563,10 +614,11 @@ class _WallpaperPicker extends StatelessWidget {
           final bool active = selected % kWallpapers.length == i;
           return Pressable(
             onTap: () => onSelect(i),
+            scale: 0.92,
             child: Column(
               children: <Widget>[
                 Container(
-                  width: 46,
+                  width: 48,
                   height: 58,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(12),
@@ -576,22 +628,17 @@ class _WallpaperPicker extends StatelessWidget {
                       end: wp.end ?? Alignment.bottomRight,
                     ),
                     border: Border.all(
-                      color: active
-                          ? Theme.of(context).colorScheme.primary
-                          : Colors.transparent,
-                      width: 2,
+                      color: active ? DSColors.blue : colors.divider,
+                      width: active ? 2 : 1,
                     ),
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 5),
                 Text(
                   wp.name,
                   style: TextStyle(
                     fontSize: 10.5,
-                    color: Theme.of(context)
-                        .colorScheme
-                        .onSurface
-                        .withValues(alpha: active ? 0.85 : 0.4),
+                    color: active ? colors.textPrimary : colors.textTertiary,
                   ),
                 ),
               ],

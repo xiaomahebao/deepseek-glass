@@ -109,7 +109,7 @@ class MessageBubble extends StatelessWidget {
           if (hasText)
             MarkdownBody(
               data: message.content,
-              selectable: true,
+              selectable: false,
               styleSheet: _markdown(c),
             )
           else if (streaming)

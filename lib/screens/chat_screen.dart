@@ -88,6 +88,9 @@ class _ChatScreenState extends State<ChatScreen> {
       listenable: widget.controller,
       builder: (BuildContext context, Widget? _) {
         final DSColors c = DSColors.of(context);
+        // GlassScaffold 不给 body 让位，自己留出「状态栏 + 工具栏」
+        final double systemTop = MediaQuery.paddingOf(context).top;
+        final double topSpace = (systemTop > 8 ? systemTop : 28) + 44;
         final Conversation? conv = widget.controller.currentConversation;
         final List<ChatMessage> messages =
             _demo ?? conv?.messages ?? <ChatMessage>[];
@@ -187,6 +190,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   child: messages.isEmpty
                       ? _EmptyState(
                           colors: c,
+                          topSpace: topSpace,
                           onPreview: _showDemo,
                           onPick: (String text) {
                             _input.text = text;
@@ -201,7 +205,7 @@ class _ChatScreenState extends State<ChatScreen> {
                           physics: const BouncingScrollPhysics(
                             parent: AlwaysScrollableScrollPhysics(),
                           ),
-                          padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
+                          padding: EdgeInsets.fromLTRB(16, topSpace + 6, 16, 20),
                           itemCount: messages.length,
                           itemBuilder: (BuildContext context, int index) {
                             final ChatMessage message = messages[index];
@@ -392,12 +396,14 @@ class _ChatScreenState extends State<ChatScreen> {
 class _EmptyState extends StatelessWidget {
   const _EmptyState({
     required this.colors,
+    required this.topSpace,
     required this.onPick,
     required this.onPreview,
     required this.suggestions,
   });
 
   final DSColors colors;
+  final double topSpace;
   final ValueChanged<String> onPick;
   final VoidCallback onPreview;
   final List<String> suggestions;
@@ -406,7 +412,7 @@ class _EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        padding: EdgeInsets.fromLTRB(24, topSpace + 20, 24, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
