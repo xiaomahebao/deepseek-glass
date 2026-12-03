@@ -64,11 +64,7 @@ class _PressableState extends State<Pressable> {
         scale: _down ? widget.scale : 1,
         duration: _d,
         curve: Curves.easeOut,
-        child: AnimatedOpacity(
-          opacity: _down ? widget.opacity : 1,
-          duration: _d,
-          child: widget.child,
-        ),
+        child: widget.child,
       ),
     );
   }

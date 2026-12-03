@@ -15,7 +15,13 @@ import '../widgets/message_bubble.dart';
 import '../widgets/pressable.dart';
 import 'settings_screen.dart';
 
-/// 主对话页。视觉按 DeepSeek 官方规范：近黑画布、单一强调色、克制的导航。
+/// 主对话页。
+///
+/// 性能要点：
+/// - 外层不监听 controller，避免流式输出时把顶栏玻璃按钮一起重建；
+/// - 只有 body（消息列表 + 输入条）跟随刷新；
+/// - 关闭逐帧内容采样与滚动边缘模糊；
+/// - 只有最后一条消息做入场动画。
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key, required this.controller});
 
@@ -55,8 +61,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
   void _onScroll() {
     if (!_scroll.hasClients) return;
-    _followBottom =
-        _scroll.position.maxScrollExtent - _scroll.position.pixels < 120;
+    final bool near = _scroll.position.maxScrollExtent - _scroll.position.pixels < 140;
+    if (near != _followBottom) setState(() => _followBottom = near);
   }
 
   void _onControllerChanged() {
@@ -74,118 +80,78 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!_followBottom) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scroll.hasClients) return;
-      _scroll.animateTo(
-        _scroll.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOut,
-      );
+      _scroll.jumpTo(_scroll.position.maxScrollExtent);
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: widget.controller,
-      builder: (BuildContext context, Widget? _) {
-        final DSColors c = DSColors.of(context);
-        // GlassScaffold 不给 body 让位，自己留出「状态栏 + 工具栏」
-        final double systemTop = MediaQuery.paddingOf(context).top;
-        final double topSpace = (systemTop > 8 ? systemTop : 28) + 44;
-        final Conversation? conv = widget.controller.currentConversation;
-        final List<ChatMessage> messages =
-            _demo ?? conv?.messages ?? <ChatMessage>[];
+    final DSColors c = DSColors.of(context);
+    // GlassScaffold 不给 body 让位，自己留出「状态栏 + 工具栏」
+    final double systemTop = MediaQuery.paddingOf(context).top;
+    final double topSpace = (systemTop > 8 ? systemTop : 28) + 44;
 
-        // appBar 的真实高度 = 工具栏 44 + 状态栏高度；系统不上报时兜底 28
-        final double realTop = MediaQuery.paddingOf(context).top;
-        final double fallbackTop = realTop > 8 ? 0 : 28;
-        final double barTotalHeight = 44 + (realTop > 8 ? realTop : 28);
-        return GlassScaffold(
-          appBarHeight: barTotalHeight,
-          background: _background(c, widget.controller.settings),
-          contentAwareBrightness: true,
-          resizeToAvoidBottomInset: false,
-          appBar: Padding(
-            padding: EdgeInsets.only(top: fallbackTop),
-            child: GlassAppBar(
-            centerTitle: true,
-            leading: GlassIconButton(
-              icon: Icon(Icons.menu_rounded, size: 20, color: c.textSecondary),
-              onPressed: () => showConversationDrawer(context, widget.controller),
+    return GlassScaffold(
+      background: _background(c),
+      contentAwareBrightness: false,
+      edgeFade: false,
+      resizeToAvoidBottomInset: false,
+      appBar: GlassAppBar(
+        centerTitle: true,
+        leading: GlassIconButton(
+          icon: Icon(Icons.menu_rounded, size: 20, color: c.textSecondary),
+          onPressed: () => showConversationDrawer(context, widget.controller),
+        ),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Container(
+              width: 20,
+              height: 20,
+              decoration: const BoxDecoration(color: DSColors.blue, shape: BoxShape.circle),
+              child: const Icon(Icons.auto_awesome, size: 12, color: Color(0xFFFFFFFF)),
             ),
-            title: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Container(
-                  width: 20,
-                  height: 20,
-                  decoration: const BoxDecoration(
-                    color: DSColors.blue,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.auto_awesome, size: 12, color: Color(0xFFFFFFFF)),
-                ),
-                const SizedBox(width: 7),
-                Text(
-                  'DeepSeek',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: c.textPrimary,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-              ],
+            const SizedBox(width: 7),
+            Text(
+              'DeepSeek',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: c.textPrimary,
+                letterSpacing: -0.2,
+              ),
             ),
-            actions: <Widget>[
-              GlassIconButton(
-                icon: Icon(Icons.add_rounded, size: 22, color: c.textSecondary),
-                onPressed: () => widget.controller.newConversation(),
-              ),
-              GlassIconButton(
-                icon: Icon(Icons.tune_rounded, size: 20, color: c.textSecondary),
-                onPressed: () => Navigator.of(context).push(
-                  CupertinoPageRoute<void>(
-                    builder: (BuildContext _) =>
-                        SettingsScreen(controller: widget.controller),
-                  ),
-                ),
-              ),
-            ],
+          ],
+        ),
+        actions: <Widget>[
+          GlassIconButton(
+            icon: Icon(Icons.add_rounded, size: 22, color: c.textSecondary),
+            onPressed: () => widget.controller.newConversation(),
           ),
+          GlassIconButton(
+            icon: Icon(Icons.tune_rounded, size: 20, color: c.textSecondary),
+            onPressed: () => Navigator.of(context).push(
+              CupertinoPageRoute<void>(
+                builder: (BuildContext _) => SettingsScreen(controller: widget.controller),
+              ),
+            ),
           ),
-          body: Padding(
-            padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-            child: Column(
+        ],
+      ),
+      body: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: ListenableBuilder(
+          listenable: widget.controller,
+          builder: (BuildContext context, Widget? _) {
+            final Conversation? conv = widget.controller.currentConversation;
+            final List<ChatMessage> messages =
+                _demo ?? conv?.messages ?? <ChatMessage>[];
+            final bool lastIsStreaming =
+                messages.isNotEmpty && messages.last.isStreaming;
+
+            return Column(
               children: <Widget>[
-                if (_demo != null)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-                    color: c.blueSoft,
-                    child: Row(
-                      children: <Widget>[
-                        const Icon(Icons.visibility_outlined, size: 14, color: DSColors.blue),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            '示例对话：不会发送任何请求，仅用于查看界面',
-                            style: TextStyle(fontSize: 12, color: c.textSecondary),
-                          ),
-                        ),
-                        GestureDetector(
-                          onTap: () => setState(() => _demo = null),
-                          child: const Text(
-                            '退出',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: DSColors.blue,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                if (_demo != null) _demoBanner(c),
                 Expanded(
                   child: messages.isEmpty
                       ? _EmptyState(
@@ -212,14 +178,14 @@ class _ChatScreenState extends State<ChatScreen> {
                             final bool last = index == messages.length - 1;
                             return _MessageEntrance(
                               key: ValueKey<String>(message.id),
+                              animate: last && !lastIsStreaming,
                               child: Pressable(
                                 onLongPress: () => _longPressMessage(context, message),
                                 child: MessageBubble(
                                   message: message,
                                   isLast: last,
                                   onCopy: () => _copy(context, message.content),
-                                  onRegenerate:
-                                      last ? widget.controller.regenerate : null,
+                                  onRegenerate: last ? widget.controller.regenerate : null,
                                   onDelete: () =>
                                       widget.controller.deleteMessage(message.id),
                                 ),
@@ -228,24 +194,21 @@ class _ChatScreenState extends State<ChatScreen> {
                           },
                         ),
                 ),
-                if (!_followBottom && messages.isNotEmpty)
+                if (!_followBottom && messages.isNotEmpty && _demo == null)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.only(right: 16, bottom: 6),
                     child: Align(
                       alignment: Alignment.centerRight,
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: 16),
-                        child: _ScrollToBottom(
-                          onTap: () {
-                            setState(() => _followBottom = true);
-                            if (!_scroll.hasClients) return;
-                            _scroll.animateTo(
-                              _scroll.position.maxScrollExtent,
-                              duration: const Duration(milliseconds: 320),
-                              curve: Curves.easeOutCubic,
-                            );
-                          },
-                        ),
+                      child: _ScrollToBottom(
+                        onTap: () {
+                          setState(() => _followBottom = true);
+                          if (!_scroll.hasClients) return;
+                          _scroll.animateTo(
+                            _scroll.position.maxScrollExtent,
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeOutCubic,
+                          );
+                        },
                       ),
                     ),
                   ),
@@ -259,10 +222,41 @@ class _ChatScreenState extends State<ChatScreen> {
                   },
                 ),
               ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _demoBanner(DSColors c) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+      color: c.blueSoft,
+      child: Row(
+        children: <Widget>[
+          const Icon(Icons.visibility_outlined, size: 14, color: DSColors.blue),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '示例对话：不会发送任何请求',
+              style: TextStyle(fontSize: 12, color: c.textSecondary),
             ),
           ),
-        );
-      },
+          Pressable(
+            onTap: () => setState(() => _demo = null),
+            child: const Text(
+              '退出',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: DSColors.blue,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -281,13 +275,11 @@ class _ChatScreenState extends State<ChatScreen> {
           role: MessageRole.assistant,
           createdAt: now,
           model: 'deepseek-reasoner',
-          reasoning:
-              '用户要的是三件事：概念解释、算法思路、可运行的代码。\n'
-              '先用一句话讲清楚分治思想，再说明为什么平均 O(n log n)，最后给一个原地排序的实现，'
-              '顺带提醒最坏情况。不需要展开证明。',
+          reasoning: '用户要三件事：概念、思路、代码。先用一句话讲清分治，再说明复杂度，'
+              '最后给一个可运行的实现，顺带提醒最坏情况，不展开证明。',
           content: '## 快速排序\n\n'
-              '**核心思想**：选一个基准值，把数组分成比它小和比它大的两部分，再对两部分递归。'
-              '平均时间复杂度 O(n log n)，最坏 O(n²)（已有序且基准取端点时）。\n\n'
+              '**核心思想**：选一个基准值，把数组分成比它小和比它大的两部分，再分别递归。'
+              '平均 O(n log n)，最坏 O(n²)。\n\n'
               '```python\n'
               'def quick_sort(arr):\n'
               '    if len(arr) <= 1:\n'
@@ -298,37 +290,36 @@ class _ChatScreenState extends State<ChatScreen> {
               '    right = [x for x in arr if x > pivot]\n'
               '    return quick_sort(left) + mid + quick_sort(right)\n'
               '```\n\n'
-              '- 空间：这个写法 O(n)，原地版本可以做到 O(log n)\n'
+              '- 空间：这个写法 O(n)，原地版本可做到 O(log n)\n'
               '- 稳定性：不稳定\n'
-              '- 工程上通常用随机基准或三数取中避免最坏情况',
+              '- 工程上通常随机取基准，避免最坏情况',
         ),
         ChatMessage(
           id: 'demo-u2',
           role: MessageRole.user,
           createdAt: now,
-          content: '那它和归并排序比，哪个更适合处理百万级数据？',
+          content: '那它和归并排序比，哪个更适合百万级数据？',
         ),
         ChatMessage(
           id: 'demo-a2',
           role: MessageRole.assistant,
           createdAt: now,
           model: 'deepseek-chat',
-          content:
-              '百万级数据两者都能用，取舍在于**内存**和**最坏情况**：\n\n'
+          content: '百万级两者都能用，取舍在**内存**和**最坏情况**：\n\n'
               '| | 快速排序 | 归并排序 |\n'
               '|---|---|---|\n'
               '| 平均时间 | O(n log n) | O(n log n) |\n'
               '| 最坏时间 | O(n²) | O(n log n) |\n'
               '| 额外空间 | O(log n) | O(n) |\n'
               '| 稳定性 | 不稳定 | 稳定 |\n\n'
-              '数据量大且内存紧 → 快排（配随机基准）；需要稳定排序 → 归并。实库里一般用混合方案（如 Timsort、pdqsort）。',
+              '内存紧 → 快排（配随机基准）；需要稳定 → 归并。',
         ),
       ];
     });
   }
 
   Future<void> _longPressMessage(BuildContext context, ChatMessage message) async {
-    HapticFeedback.mediumImpact();
+    final DSColors c = DSColors.of(context);
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
@@ -339,6 +330,7 @@ class _ChatScreenState extends State<ChatScreen> {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               _SheetAction(
+                colors: c,
                 icon: Icons.copy_rounded,
                 label: '复制',
                 onTap: () {
@@ -347,6 +339,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 },
               ),
               _SheetAction(
+                colors: c,
                 icon: Icons.delete_outline_rounded,
                 label: '删除这条消息',
                 destructive: true,
@@ -375,12 +368,10 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  /// 背景：索引 0 是纯净画布（默认，最接近官方），其余为可选渐变。
-  Widget _background(DSColors c, AppSettings settings) {
-    if (settings.wallpaperIndex <= 0) {
-      return ColoredBox(color: c.canvas);
-    }
-    final AppWallpaper wp = kWallpapers[settings.wallpaperIndex % kWallpapers.length];
+  Widget _background(DSColors c) {
+    final AppSettings s = widget.controller.settings;
+    if (s.wallpaperIndex <= 0) return ColoredBox(color: c.canvas);
+    final AppWallpaper wp = kWallpapers[s.wallpaperIndex % kWallpapers.length];
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -410,140 +401,116 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(24, topSpace + 20, 24, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Container(
-              width: 54,
-              height: 54,
-              decoration: const BoxDecoration(
-                color: DSColors.blue,
-                shape: BoxShape.circle,
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(24, topSpace + 10, 24, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Container(
+            width: 54,
+            height: 54,
+            decoration: const BoxDecoration(color: DSColors.blue, shape: BoxShape.circle),
+            child: const Icon(Icons.auto_awesome, color: Color(0xFFFFFFFF), size: 26),
+          ),
+          const SizedBox(height: 22),
+          Text(
+            '有什么可以帮你？',
+            style: TextStyle(
+              fontSize: DSType.screenTitle,
+              fontWeight: FontWeight.w700,
+              height: 1.25,
+              letterSpacing: -0.3,
+              color: colors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '用自己的 API Key 直连 DeepSeek',
+            style: TextStyle(fontSize: 14, color: colors.textSecondary),
+          ),
+          const SizedBox(height: 26),
+          Pressable(
+            onTap: onPreview,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              decoration: BoxDecoration(
+                color: colors.blueSoft,
+                border: Border.all(color: colors.blueBorder),
+                borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(Icons.auto_awesome, color: Color(0xFFFFFFFF), size: 26),
-            ),
-            const SizedBox(height: 22),
-            Text(
-              '有什么可以帮你？',
-              style: TextStyle(
-                fontSize: DSType.screenTitle,
-                fontWeight: FontWeight.w700,
-                height: 1.25,
-                letterSpacing: -0.3,
-                color: colors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '用自己的 API Key 直连 DeepSeek',
-              style: TextStyle(fontSize: 14, color: colors.textSecondary),
-            ),
-            const SizedBox(height: 28),
-            Pressable(
-              onTap: onPreview,
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-                decoration: BoxDecoration(
-                  color: colors.blueSoft,
-                  border: Border.all(color: colors.blueBorder),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  children: <Widget>[
-                    const Icon(Icons.play_circle_outline, size: 16, color: DSColors.blue),
-                    const SizedBox(width: 8),
-                    Text(
-                      '预览一段示例对话',
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w600,
-                        color: DSColors.blue,
-                      ),
+              child: const Row(
+                children: <Widget>[
+                  Icon(Icons.play_circle_outline, size: 16, color: DSColors.blue),
+                  SizedBox(width: 8),
+                  Text(
+                    '预览一段示例对话',
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: DSColors.blue,
                     ),
-                  ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          for (final String s in suggestions)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Pressable(
+                onTap: () => onPick(s),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                  decoration: BoxDecoration(
+                    color: colors.surface1,
+                    border: Border.all(color: colors.divider),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          s,
+                          style: TextStyle(fontSize: 14.5, color: colors.textPrimary),
+                        ),
+                      ),
+                      Icon(Icons.arrow_outward_rounded, size: 15, color: colors.textTertiary),
+                    ],
+                  ),
                 ),
               ),
             ),
-            const SizedBox(height: 14),
-            for (final String s in suggestions)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: _Suggestion(text: s, colors: colors, onTap: () => onPick(s)),
-              ),
-          ],
-        ),
+        ],
       ),
     );
   }
 }
 
-class _Suggestion extends StatelessWidget {
-  const _Suggestion({
-    required this.text,
-    required this.colors,
-    required this.onTap,
-  });
-
-  final String text;
-  final DSColors colors;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Pressable(
-      onTap: onTap,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        decoration: BoxDecoration(
-          color: colors.surface1,
-          border: Border.all(color: colors.divider),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: Text(
-                text,
-                style: TextStyle(fontSize: 14.5, color: colors.textPrimary),
-              ),
-            ),
-            Icon(Icons.arrow_outward_rounded, size: 15, color: colors.textTertiary),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-
-/// 消息进入动画：轻微上浮 + 淡入，easeOutCubic，260ms。
 class _MessageEntrance extends StatelessWidget {
-  const _MessageEntrance({super.key, required this.child});
+  const _MessageEntrance({super.key, required this.child, this.animate = true});
 
   final Widget child;
+  final bool animate;
 
   @override
   Widget build(BuildContext context) {
+    if (!animate) return child;
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 260),
+      duration: const Duration(milliseconds: 240),
       curve: Curves.easeOutCubic,
-      builder: (BuildContext context, double v, Widget? c) => Opacity(
-        opacity: v,
-        child: Transform.translate(offset: Offset(0, (1 - v) * 10), child: c),
+      builder: (BuildContext context, double v, Widget? c) => Transform.translate(
+        offset: Offset(0, (1 - v) * 8),
+        child: Opacity(opacity: v, child: c),
       ),
       child: child,
     );
   }
 }
 
-/// 回到底部小圆钮。
 class _ScrollToBottom extends StatelessWidget {
   const _ScrollToBottom({required this.onTap});
 
@@ -556,28 +523,29 @@ class _ScrollToBottom extends StatelessWidget {
       onTap: onTap,
       scale: 0.92,
       child: Container(
-        width: 36,
-        height: 36,
+        width: 34,
+        height: 34,
         decoration: BoxDecoration(
           color: c.surface2,
           shape: BoxShape.circle,
           border: Border.all(color: c.divider),
         ),
-        child: Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: c.textSecondary),
+        child: Icon(Icons.keyboard_arrow_down_rounded, size: 19, color: c.textSecondary),
       ),
     );
   }
 }
 
-/// 长按弹出的操作行。
 class _SheetAction extends StatelessWidget {
   const _SheetAction({
+    required this.colors,
     required this.icon,
     required this.label,
     required this.onTap,
     this.destructive = false,
   });
 
+  final DSColors colors;
   final IconData icon;
   final String label;
   final VoidCallback onTap;
@@ -585,8 +553,7 @@ class _SheetAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final DSColors c = DSColors.of(context);
-    final Color fg = destructive ? c.error : c.textPrimary;
+    final Color fg = destructive ? colors.error : colors.textPrimary;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Pressable(
@@ -594,9 +561,9 @@ class _SheetAction extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
           decoration: BoxDecoration(
-            color: c.surface1,
+            color: colors.surface1,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: c.divider),
+            border: Border.all(color: colors.divider),
           ),
           child: Row(
             children: <Widget>[

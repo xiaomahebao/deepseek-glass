@@ -26,10 +26,15 @@ Future<void> main() async {
 
   runApp(
     LiquidGlassWidgets.wrap(
-      adaptiveQuality: true,
+      // 自适应基准会在前几秒反复切换画质，反而造成卡顿；固定用单 pass 的 standard
+      adaptiveQuality: false,
       respectSystemAccessibility: true,
       brightnessResolver: Theme.maybeBrightnessOf,
-      theme: const GlassThemeData.ios27(),
+      theme: GlassThemeData(
+        style: GlassStyle.ios27,
+        light: GlassThemeVariant.ios27Light.copyWith(quality: GlassQuality.standard),
+        dark: GlassThemeVariant.ios27Dark.copyWith(quality: GlassQuality.standard),
+      ),
       child: const DeepSeekGlassApp(),
     ),
   );

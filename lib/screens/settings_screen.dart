@@ -106,7 +106,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
         return GlassScaffold(
           background: ColoredBox(color: d.canvas),
-          contentAwareBrightness: true,
+          contentAwareBrightness: false,
+          edgeFade: false,
           appBar: GlassAppBar(
             title: Text(
               '设置',
@@ -272,7 +273,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Column(
                   children: <Widget>[
                     Text(
-                      'DeepSeek Glass v1.2.1',
+                      'DeepSeek Glass v1.3.0',
                       style: TextStyle(fontSize: 11.5, color: d.textTertiary),
                     ),
                     const SizedBox(height: 4),

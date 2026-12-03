@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import '../core/deepseek_theme.dart';
@@ -26,11 +24,11 @@ class ChatInputBar extends StatelessWidget {
     final bool generating = controller.isGenerating;
     final bool deepThink = controller.settings.deepThink;
 
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
-        child: Container(
-          color: c.canvas.withValues(alpha: 0.82),
+    return Container(
+          color: c.canvas.withValues(alpha: 0.97),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: c.divider, width: 0.5)),
+          ),
           child: SafeArea(
             top: false,
             child: Padding(
@@ -115,8 +113,6 @@ class ChatInputBar extends StatelessWidget {
               ),
             ),
           ),
-        ),
-      ),
     );
   }
 }

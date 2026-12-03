@@ -267,7 +267,7 @@ class AppControllerImpl extends AppController {
 
   void _scheduleNotify() {
     if (_notifyTimer?.isActive ?? false) return;
-    _notifyTimer = Timer(const Duration(milliseconds: 50), notifyListeners);
+    _notifyTimer = Timer(const Duration(milliseconds: 90), notifyListeners);
   }
 
   void _schedulePersist(Conversation conv) {
