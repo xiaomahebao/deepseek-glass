@@ -10,6 +10,15 @@ Future<void> main() async {
   // 预热玻璃着色器，避免首帧白闪
   await LiquidGlassWidgets.initialize();
 
+  // Android 15 起强制 edge-to-edge，显式声明让 Flutter 正确上报安全区
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    systemNavigationBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.light,
+    statusBarBrightness: Brightness.dark,
+  ));
+
   await SystemChrome.setPreferredOrientations(<DeviceOrientation>[
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,

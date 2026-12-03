@@ -12,6 +12,7 @@ import '../state/app_controller.dart';
 import '../widgets/chat_input_bar.dart';
 import '../widgets/conversation_drawer.dart';
 import '../widgets/message_bubble.dart';
+import '../widgets/pressable.dart';
 import 'settings_screen.dart';
 
 /// 主对话页。视觉按 DeepSeek 官方规范：近黑画布、单一强调色、克制的导航。
@@ -91,11 +92,15 @@ class _ChatScreenState extends State<ChatScreen> {
         final List<ChatMessage> messages =
             _demo ?? conv?.messages ?? <ChatMessage>[];
 
+        final double fallbackTop = glassBarTopInset(context);
         return GlassScaffold(
+          appBarHeight: 44 + fallbackTop,
           background: _background(c, widget.controller.settings),
           contentAwareBrightness: true,
           resizeToAvoidBottomInset: false,
-          appBar: GlassAppBar(
+          appBar: Padding(
+            padding: EdgeInsets.only(top: fallbackTop > 0 ? fallbackTop : 0),
+            child: GlassAppBar(
             centerTitle: true,
             leading: GlassIconButton(
               icon: Icon(Icons.menu_rounded, size: 20, color: c.textSecondary),
@@ -140,6 +145,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
               ),
             ],
+          ),
           ),
           body: Padding(
             padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -199,7 +205,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             final bool last = index == messages.length - 1;
                             return _MessageEntrance(
                               key: ValueKey<String>(message.id),
-                              child: GestureDetector(
+                              child: Pressable(
                                 onLongPress: () => _longPressMessage(context, message),
                                 child: MessageBubble(
                                   message: message,
@@ -428,8 +434,7 @@ class _EmptyState extends StatelessWidget {
               style: TextStyle(fontSize: 14, color: colors.textSecondary),
             ),
             const SizedBox(height: 28),
-            InkWell(
-              borderRadius: BorderRadius.circular(10),
+            Pressable(
               onTap: onPreview,
               child: Container(
                 width: double.infinity,
@@ -481,8 +486,7 @@ class _Suggestion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(10),
+    return Pressable(
       onTap: onTap,
       child: Container(
         width: double.infinity,
@@ -539,8 +543,9 @@ class _ScrollToBottom extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final DSColors c = DSColors.of(context);
-    return GestureDetector(
+    return Pressable(
       onTap: onTap,
+      scale: 0.92,
       child: Container(
         width: 36,
         height: 36,
@@ -575,8 +580,7 @@ class _SheetAction extends StatelessWidget {
     final Color fg = destructive ? c.error : c.textPrimary;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+      child: Pressable(
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),

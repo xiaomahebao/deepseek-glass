@@ -103,7 +103,7 @@ class _DeepSeekGlassAppState extends State<DeepSeekGlassApp> {
       brightness: brightness,
       colorScheme: scheme,
       scaffoldBackgroundColor: ds.canvas,
-      splashFactory: NoSplash.splashFactory,
+      splashFactory: InkSparkle.splashFactory,
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: <TargetPlatform, PageTransitionsBuilder>{
           TargetPlatform.android: CupertinoPageTransitionsBuilder(),

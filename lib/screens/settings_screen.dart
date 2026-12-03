@@ -6,6 +6,7 @@ import '../core/app_settings.dart';
 import '../core/deepseek_theme.dart';
 import '../core/theme.dart';
 import '../state/app_controller.dart';
+import '../widgets/pressable.dart';
 import 'onboarding_screen.dart';
 
 /// 设置页。
@@ -113,10 +114,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
       listenable: c,
       builder: (BuildContext context, Widget? _) {
         final AppSettings s = c.settings;
+        final double fallbackTop = glassBarTopInset(context);
         return GlassScaffold(
+          appBarHeight: 44 + fallbackTop,
           background: _wallpaper(s),
           contentAwareBrightness: true,
-          appBar: GlassAppBar(
+          appBar: Padding(
+            padding: EdgeInsets.only(top: fallbackTop > 0 ? fallbackTop : 0),
+            child: GlassAppBar(
             title: const Text(
               '设置',
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
@@ -127,6 +132,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onPressed: () => Navigator.of(context).maybePop(),
               ),
             ],
+          ),
           ),
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
@@ -549,7 +555,7 @@ class _WallpaperPicker extends StatelessWidget {
         itemBuilder: (BuildContext context, int i) {
           final AppWallpaper wp = kWallpapers[i];
           final bool active = selected % kWallpapers.length == i;
-          return GestureDetector(
+          return Pressable(
             onTap: () => onSelect(i),
             child: Column(
               children: <Widget>[

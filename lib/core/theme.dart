@@ -61,3 +61,11 @@ TextStyle bodyStyle(BuildContext context, {double size = 16, bool bold = false, 
     fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
   );
 }
+
+
+/// 部分 Android 15 机型在 edge-to-edge 下不会把状态栏高度上报给 Flutter，
+/// 这时 SafeArea 会失效、顶栏直接压到状态栏上。这里做一层兜底。
+double glassBarTopInset(BuildContext context) {
+  final double top = MediaQuery.paddingOf(context).top;
+  return top > 8 ? 0 : 28;
+}

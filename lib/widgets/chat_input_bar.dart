@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../core/deepseek_theme.dart';
 import '../state/app_controller.dart';
+import 'pressable.dart';
 
 /// 底部输入区，按 DeepSeek 官方结构：
 /// 上方一排 pill 开关，下方 50pt 输入胶囊 + 36pt 圆形发送按钮。
@@ -136,8 +137,7 @@ class _TogglePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final DSColors c = DSColors.of(context);
-    return InkWell(
-      borderRadius: BorderRadius.circular(999),
+    return Pressable(
       onTap: onTap,
       child: AnimatedContainer(
         duration: DSType.fast,
@@ -190,8 +190,9 @@ class _SendButton extends StatelessWidget {
         : (generating ? c.error : DSColors.blue);
     final Color fg = !enabled ? c.textTertiary : const Color(0xFFFFFFFF);
 
-    return GestureDetector(
+    return Pressable(
       onTap: enabled ? onTap : null,
+      scale: 0.9,
       child: AnimatedContainer(
         duration: DSType.fast,
         width: 50,
