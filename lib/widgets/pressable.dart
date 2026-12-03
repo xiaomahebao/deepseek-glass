@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// iOS 风格的按压反馈：按下轻微缩小 + 变淡，120ms 缓动。
 ///
@@ -10,8 +11,8 @@ class Pressable extends StatefulWidget {
     required this.child,
     this.onTap,
     this.onLongPress,
-    this.scale = 0.96,
-    this.opacity = 0.82,
+    this.scale = 0.94,
+    this.opacity = 0.7,
     this.haptic = false,
   });
 
@@ -48,7 +49,12 @@ class _PressableState extends State<Pressable> {
       onTap: widget.onTap,
       onLongPressStart: widget.onLongPress == null
           ? null
-          : (LongPressStartDetails _) => _set(true),
+          : (LongPressStartDetails _) {
+              _set(true);
+              // 长按生效的触感提示：手指还按着时就震一下，
+              // 这样用户知道"松手会弹菜单"，不会误以为没反应
+              HapticFeedback.mediumImpact();
+            },
       // 抬手才触发，避免按住不放时滑动直接命中菜单项
       onLongPressUp: widget.onLongPress,
       onLongPressEnd: widget.onLongPress == null

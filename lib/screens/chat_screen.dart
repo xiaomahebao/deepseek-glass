@@ -92,14 +92,17 @@ class _ChatScreenState extends State<ChatScreen> {
         final List<ChatMessage> messages =
             _demo ?? conv?.messages ?? <ChatMessage>[];
 
-        final double fallbackTop = glassBarTopInset(context);
+        // appBar 的真实高度 = 工具栏 44 + 状态栏高度；系统不上报时兜底 28
+        final double realTop = MediaQuery.paddingOf(context).top;
+        final double fallbackTop = realTop > 8 ? 0 : 28;
+        final double barTotalHeight = 44 + (realTop > 8 ? realTop : 28);
         return GlassScaffold(
-          appBarHeight: 44 + fallbackTop,
+          appBarHeight: barTotalHeight,
           background: _background(c, widget.controller.settings),
           contentAwareBrightness: true,
           resizeToAvoidBottomInset: false,
           appBar: Padding(
-            padding: EdgeInsets.only(top: fallbackTop > 0 ? fallbackTop : 0),
+            padding: EdgeInsets.only(top: fallbackTop),
             child: GlassAppBar(
             centerTitle: true,
             leading: GlassIconButton(

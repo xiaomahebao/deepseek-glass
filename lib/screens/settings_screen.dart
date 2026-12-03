@@ -114,13 +114,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
       listenable: c,
       builder: (BuildContext context, Widget? _) {
         final AppSettings s = c.settings;
-        final double fallbackTop = glassBarTopInset(context);
+        // appBar 的真实高度 = 工具栏 44 + 状态栏高度；系统不上报时兜底 28
+        final double realTop = MediaQuery.paddingOf(context).top;
+        final double fallbackTop = realTop > 8 ? 0 : 28;
+        final double barTotalHeight = 44 + (realTop > 8 ? realTop : 28);
         return GlassScaffold(
-          appBarHeight: 44 + fallbackTop,
+          appBarHeight: barTotalHeight,
           background: _wallpaper(s),
           contentAwareBrightness: true,
           appBar: Padding(
-            padding: EdgeInsets.only(top: fallbackTop > 0 ? fallbackTop : 0),
+            padding: EdgeInsets.only(top: fallbackTop),
             child: GlassAppBar(
             title: const Text(
               '设置',
@@ -134,7 +137,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
           ),
-          body: ListView(
+          body: Material(
+            type: MaterialType.transparency,
+            child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
             children: <Widget>[
               GlassGroupedSection(
@@ -311,7 +316,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 24),
               Center(
                 child: Text(
-                  'DeepSeek Glass 1.0.0',
+                  'DeepSeek Glass v1.1.2 · build 5',
                   style: TextStyle(
                     fontSize: 11.5,
                     color: Theme.of(context)
@@ -322,6 +327,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
             ],
+            ),
           ),
         );
       },
