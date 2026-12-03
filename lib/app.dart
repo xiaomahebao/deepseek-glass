@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'core/deepseek_theme.dart';
 import 'core/theme.dart';
 import 'screens/chat_screen.dart';
 import 'screens/onboarding_screen.dart';
@@ -93,14 +94,15 @@ class _DeepSeekGlassAppState extends State<DeepSeekGlassApp> {
 
   ThemeData _buildTheme(Brightness brightness) {
     final ColorScheme scheme = ColorScheme.fromSeed(
-      seedColor: kAccentColor,
+      seedColor: DSColors.blue,
       brightness: brightness,
     );
+    final DSColors ds = brightness == Brightness.dark ? DSColors.dark : DSColors.light;
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
       colorScheme: scheme,
-      scaffoldBackgroundColor: Colors.transparent,
+      scaffoldBackgroundColor: ds.canvas,
       splashFactory: NoSplash.splashFactory,
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: <TargetPlatform, PageTransitionsBuilder>{

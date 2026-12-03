@@ -1,111 +1,139 @@
 import 'package:flutter/material.dart';
 
+import '../core/deepseek_theme.dart';
 import '../models/chat_message.dart';
 
-/// R1 的思维链面板：流式时展开，结束后折叠成一行。
+/// 推理面板：DeepSeek 的签名组件。
+///
+/// 规范要求：比画布更暗的凹陷底色 + 2pt 蓝色左条 + 斜体、次级灰度文字，
+/// 视觉上必须"退到答案后面"。
 class ReasoningPanel extends StatefulWidget {
-  const ReasoningPanel({
-    super.key,
-    required this.message,
-    this.initiallyExpanded,
-  });
+  const ReasoningPanel({super.key, required this.message});
 
   final ChatMessage message;
-  final bool? initiallyExpanded;
 
   @override
   State<ReasoningPanel> createState() => _ReasoningPanelState();
 }
 
 class _ReasoningPanelState extends State<ReasoningPanel> {
-  bool? _expanded;
+  bool _expanded = true;
+  bool _userToggled = false;
   bool _wasStreaming = false;
-
-  bool get _isExpanded => _expanded ?? widget.initiallyExpanded ?? false;
 
   @override
   void initState() {
     super.initState();
     _wasStreaming = widget.message.isStreaming;
-    _expanded = widget.message.isStreaming ? true : widget.initiallyExpanded;
+    _expanded = widget.message.isStreaming;
   }
 
   @override
   void didUpdateWidget(covariant ReasoningPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // 生成结束后自动收起，用户手动展开过就不再强行改
-    if (_wasStreaming && !widget.message.isStreaming) {
+    if (widget.message.isStreaming) {
+      _wasStreaming = true;
+      if (!_userToggled) _expanded = true;
+    } else if (_wasStreaming) {
       _wasStreaming = false;
-      if (_expanded == true) setState(() => _expanded = false);
+      // 生成结束后自动收起，除非用户手动操作过
+      if (!_userToggled) _expanded = false;
     }
-    if (widget.message.isStreaming) _wasStreaming = true;
   }
 
   @override
   Widget build(BuildContext context) {
-    final String reasoning = widget.message.reasoning.trim();
-    if (reasoning.isEmpty) return const SizedBox.shrink();
+    final DSColors c = DSColors.of(context);
+    final String text = widget.message.reasoning.trim();
+    if (text.isEmpty) return const SizedBox.shrink();
 
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final Color muted = scheme.onSurface.withValues(alpha: 0.55);
     final bool streaming = widget.message.isStreaming;
+    final Duration elapsed = streaming
+        ? DateTime.now().difference(widget.message.createdAt)
+        : const Duration(seconds: 0);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: scheme.onSurface.withValues(alpha: 0.045),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: scheme.onSurface.withValues(alpha: 0.08)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: () => setState(() => _expanded = !_isExpanded),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              child: Row(
-                children: <Widget>[
-                  Icon(Icons.auto_awesome, size: 14, color: muted),
-                  const SizedBox(width: 6),
-                  Text(
-                    streaming ? '深度思考中…' : '已深度思考',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: muted,
-                      fontWeight: FontWeight.w500,
-                    ),
+    final String header = streaming
+        ? '思考中… ${elapsed.inSeconds}s'
+        : '已深度思考';
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          color: c.reasoningBg,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Container(width: 2, color: DSColors.blue),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      InkWell(
+                        onTap: () => setState(() {
+                          _expanded = !_expanded;
+                          _userToggled = true;
+                        }),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
+                          child: Row(
+                            children: <Widget>[
+                              const Icon(Icons.psychology_outlined, size: 15, color: DSColors.blue),
+                              const SizedBox(width: 7),
+                              Text(
+                                header,
+                                style: TextStyle(
+                                  fontSize: DSType.caption,
+                                  fontWeight: FontWeight.w600,
+                                  color: c.textSecondary,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                streaming ? '' : (_expanded ? '· 点击收起' : '· 点击展开'),
+                                style: TextStyle(fontSize: 11, color: c.textTertiary),
+                              ),
+                              const Spacer(),
+                              AnimatedRotation(
+                                turns: _expanded ? 0.5 : 0,
+                                duration: DSType.normal,
+                                child: Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  size: 18,
+                                  color: c.textTertiary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      AnimatedSize(
+                        duration: DSType.normal,
+                        alignment: Alignment.topCenter,
+                        child: _expanded
+                            ? Padding(
+                                padding: const EdgeInsets.fromLTRB(14, 0, 16, 14),
+                                child: Text(
+                                  text,
+                                  style: TextStyle(
+                                    fontSize: DSType.reasoning,
+                                    height: 1.55,
+                                    fontStyle: FontStyle.italic,
+                                    color: c.reasoningText,
+                                  ),
+                                ),
+                              )
+                            : const SizedBox(width: double.infinity),
+                      ),
+                    ],
                   ),
-                  const Spacer(),
-                  AnimatedRotation(
-                    turns: _isExpanded ? 0.5 : 0,
-                    duration: const Duration(milliseconds: 200),
-                    child: Icon(Icons.keyboard_arrow_down, size: 18, color: muted),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          AnimatedCrossFade(
-            firstChild: const SizedBox(width: double.infinity),
-            secondChild: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              child: Text(
-                reasoning,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  height: 1.55,
-                  color: muted,
                 ),
-              ),
+              ],
             ),
-            crossFadeState: _isExpanded
-                ? CrossFadeState.showSecond
-                : CrossFadeState.showFirst,
-            duration: const Duration(milliseconds: 200),
           ),
-        ],
+        ),
       ),
     );
   }

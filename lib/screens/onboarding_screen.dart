@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
-import '../core/theme.dart';
+import '../core/deepseek_theme.dart';
 import '../state/app_controller.dart';
 
 /// 首次启动：填写自己的 API Key。
+/// 视觉按官方规范：纯净画布、单一蓝色强调、克制的排版。
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key, required this.controller});
 
@@ -36,182 +37,136 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _saving = true;
       _hint = null;
     });
-    await widget.controller.saveSettings(
-      widget.controller.settings,
-      apiKey: key,
-    );
+    await widget.controller.saveSettings(widget.controller.settings, apiKey: key);
     if (!mounted) return;
     setState(() => _saving = false);
   }
 
   @override
   Widget build(BuildContext context) {
-    final AppWallpaper wp = kWallpapers[0];
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: wp.colors,
-          begin: wp.begin ?? Alignment.topLeft,
-          end: wp.end ?? Alignment.bottomRight,
-        ),
-      ),
+    final DSColors c = DSColors.of(context);
+    return ColoredBox(
+      color: c.canvas,
       child: SafeArea(
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 32),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Container(
-                  width: 68,
-                  height: 68,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
+                  width: 58,
+                  height: 58,
+                  decoration: const BoxDecoration(
+                    color: DSColors.blue,
                     shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      colors: <Color>[
-                        kAccentColor.withValues(alpha: 0.95),
-                        kAccentColor.withValues(alpha: 0.55),
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    boxShadow: <BoxShadow>[
-                      BoxShadow(
-                        color: kAccentColor.withValues(alpha: 0.4),
-                        blurRadius: 30,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
                   ),
-                  child: const Icon(Icons.auto_awesome, color: Colors.white, size: 32),
+                  child: const Icon(Icons.auto_awesome, color: Color(0xFFFFFFFF), size: 28),
                 ),
-                const SizedBox(height: 22),
-                const Text(
+                const SizedBox(height: 24),
+                Text(
                   'DeepSeek',
-                  textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 30,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                    letterSpacing: 0.4,
+                    fontSize: 32,
+                    fontWeight: FontWeight.w800,
+                    height: 1.15,
+                    letterSpacing: -0.4,
+                    color: c.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   '用你自己的 API Key 对话',
-                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 15, color: c.textSecondary),
+                ),
+                const SizedBox(height: 32),
+                Text(
+                  'API KEY',
                   style: TextStyle(
-                    fontSize: 14,
-                    color: Colors.white.withValues(alpha: 0.65),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.6,
+                    color: c.textTertiary,
                   ),
                 ),
-                const SizedBox(height: 30),
+                const SizedBox(height: 8),
                 Container(
-                  padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+                    color: c.surface1,
+                    border: Border.all(color: c.divider),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      const Text(
-                        'API Key',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: Colors.white70,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.4,
+                  child: TextField(
+                    controller: _key,
+                    obscureText: _obscure,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    cursorColor: DSColors.blue,
+                    style: TextStyle(fontSize: 15, letterSpacing: 0.3, color: c.textPrimary),
+                    decoration: InputDecoration(
+                      hintText: 'sk-...',
+                      hintStyle: TextStyle(color: c.textTertiary, fontSize: 15),
+                      border: InputBorder.none,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                          size: 19,
+                          color: c.textTertiary,
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: _key,
-                        obscureText: _obscure,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 15,
-                          letterSpacing: 0.4,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: 'sk-...',
-                          hintStyle: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.35),
-                          ),
-                          border: InputBorder.none,
-                          isDense: true,
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              _obscure
-                                  ? Icons.visibility_off_outlined
-                                  : Icons.visibility_outlined,
-                              size: 19,
-                              color: Colors.white.withValues(alpha: 0.55),
-                            ),
-                            onPressed: () =>
-                                setState(() => _obscure = !_obscure),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (_hint != null) ...<Widget>[
-                  const SizedBox(height: 10),
-                  Text(
-                    _hint!,
-                    style: const TextStyle(color: Color(0xFFFFB4AB), fontSize: 12.5),
-                  ),
-                ],
-                const SizedBox(height: 18),
-                GlassButton.custom(
-                  width: MediaQuery.sizeOf(context).width - 52,
-                  height: 50,
-                  style: GlassButtonStyle.prominent,
-                  tintColor: kAccentColor,
-                  onTap: () { _start(); },
-                  enabled: !_saving,
-                  child: Center(
-                    child: Text(
-                      _saving ? '保存中…' : '开始使用',
-                      style: const TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w600,
+                        onPressed: () => setState(() => _obscure = !_obscure),
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 22),
-                _PrivacyLine(
-                  icon: Icons.phonelink_lock_rounded,
-                  text: 'Key 只保存在本机系统密钥库（Keystore / Keychain）',
-                ),
-                const SizedBox(height: 8),
-                _PrivacyLine(
-                  icon: Icons.cloud_off_rounded,
-                  text: '请求直连 api.deepseek.com，不经过任何第三方',
-                ),
-                const SizedBox(height: 8),
-                _PrivacyLine(
-                  icon: Icons.open_in_new_rounded,
-                  text: 'Key 获取地址：platform.deepseek.com',
-                ),
-                const SizedBox(height: 26),
-                Text(
-                  'DeepSeek Glass 1.0.0',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: scheme.onSurface.withValues(alpha: 0.0),
+                if (_hint != null) ...<Widget>[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: <Widget>[
+                      Icon(Icons.info_outline, size: 14, color: c.error),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          _hint!,
+                          style: TextStyle(color: c.error, fontSize: 12.5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: GlassButton.custom(
+                    width: double.infinity,
+                    height: 50,
+                    style: GlassButtonStyle.prominent,
+                    tintColor: DSColors.blue,
+                    enabled: !_saving,
+                    onTap: () {
+                      _start();
+                    },
+                    child: Center(
+                      child: Text(
+                        _saving ? '保存中…' : '开始使用',
+                        style: const TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFFFFFFFF),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
+                const SizedBox(height: 28),
+                _line(c, Icons.lock_outline, 'Key 只保存在本机系统密钥库'),
+                const SizedBox(height: 10),
+                _line(c, Icons.cloud_off_outlined, '请求直连 api.deepseek.com，不经第三方'),
+                const SizedBox(height: 10),
+                _line(c, Icons.open_in_new_rounded, '获取地址：platform.deepseek.com'),
               ],
             ),
           ),
@@ -219,28 +174,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ),
     );
   }
-}
 
-class _PrivacyLine extends StatelessWidget {
-  const _PrivacyLine({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _line(DSColors c, IconData icon, String text) {
     return Row(
       children: <Widget>[
-        Icon(icon, size: 14, color: Colors.white.withValues(alpha: 0.45)),
+        Icon(icon, size: 14, color: c.textTertiary),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             text,
-            style: TextStyle(
-              fontSize: 11.5,
-              height: 1.4,
-              color: Colors.white.withValues(alpha: 0.45),
-            ),
+            style: TextStyle(fontSize: 12, height: 1.4, color: c.textTertiary),
           ),
         ),
       ],

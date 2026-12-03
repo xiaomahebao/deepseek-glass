@@ -1,12 +1,12 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
-import '../core/theme.dart';
+import '../core/deepseek_theme.dart';
 import '../state/app_controller.dart';
 
-/// 底部玻璃输入条。
+/// 底部输入区，按 DeepSeek 官方结构：
+/// 上方一排 pill 开关，下方 50pt 输入胶囊 + 36pt 圆形发送按钮。
 class ChatInputBar extends StatelessWidget {
   const ChatInputBar({
     super.key,
@@ -21,114 +21,97 @@ class ChatInputBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Brightness brightness = Theme.of(context).brightness;
+    final DSColors c = DSColors.of(context);
     final bool generating = controller.isGenerating;
     final bool deepThink = controller.settings.deepThink;
 
     return ClipRect(
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+        filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-          decoration: BoxDecoration(
-            color: brightness == Brightness.dark
-                ? Colors.black.withValues(alpha: 0.28)
-                : Colors.white.withValues(alpha: 0.42),
-            border: Border(
-              top: BorderSide(
-                color: Theme.of(context)
-                    .colorScheme
-                    .onSurface
-                    .withValues(alpha: 0.06),
-              ),
-            ),
-          ),
+          color: c.canvas.withValues(alpha: 0.82),
           child: SafeArea(
             top: false,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: <Widget>[
-                    _DeepThinkChip(
-                      active: deepThink,
-                      onTap: () => controller.saveSettings(
-                        controller.settings.copyWith(deepThink: !deepThink),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: brightness == Brightness.dark
-                              ? Colors.white.withValues(alpha: 0.08)
-                              : Colors.white.withValues(alpha: 0.72),
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurface
-                                .withValues(alpha: 0.08),
-                          ),
-                        ),
-                        child: TextField(
-                          controller: textController,
-                          minLines: 1,
-                          maxLines: 5,
-                          textInputAction: TextInputAction.newline,
-                          keyboardType: TextInputType.multiline,
-                          style: const TextStyle(fontSize: 15.2, height: 1.4),
-                          decoration: InputDecoration(
-                            hintText: deepThink ? '问点需要想一想的…' : '给 DeepSeek 发送消息',
-                            hintStyle: TextStyle(
-                              fontSize: 15,
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurface
-                                  .withValues(alpha: 0.35),
-                            ),
-                            border: InputBorder.none,
-                            isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
-                            ),
-                          ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  // 开关行
+                  Row(
+                    children: <Widget>[
+                      _TogglePill(
+                        icon: Icons.psychology_outlined,
+                        label: '深度思考',
+                        active: deepThink,
+                        onTap: () => controller.saveSettings(
+                          controller.settings.copyWith(deepThink: !deepThink),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    _SendButton(
-                      generating: generating,
-                      enabled: generating ||
-                          textController.text.trim().isNotEmpty,
-                      onTap: () {
-                        if (generating) {
-                          controller.stop();
-                        } else {
-                          final String text = textController.text.trim();
-                          if (text.isNotEmpty) {
-                            textController.clear();
-                            onSend(text);
-                          }
-                        }
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  deepThink ? '深度思考模式 · DeepSeek R1' : '内容由 AI 生成，请自行核实',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    color: Theme.of(context)
-                        .colorScheme
-                        .onSurface
-                        .withValues(alpha: 0.3),
+                    ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: 8),
+                  // 输入胶囊 + 发送
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: <Widget>[
+                      Expanded(
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 50),
+                          decoration: BoxDecoration(
+                            color: c.surface1,
+                            border: Border.all(color: c.divider),
+                            borderRadius: BorderRadius.circular(25),
+                          ),
+                          child: TextField(
+                            controller: textController,
+                            minLines: 1,
+                            maxLines: 5,
+                            textInputAction: TextInputAction.newline,
+                            keyboardType: TextInputType.multiline,
+                            cursorColor: DSColors.blue,
+                            style: TextStyle(
+                              fontSize: DSType.body,
+                              height: 1.45,
+                              color: c.textPrimary,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: '给 DeepSeek 发送消息',
+                              hintStyle: TextStyle(
+                                fontSize: DSType.body,
+                                color: c.textTertiary,
+                              ),
+                              border: InputBorder.none,
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                                vertical: 15,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      _SendButton(
+                        generating: generating,
+                        enabled: generating || textController.text.trim().isNotEmpty,
+                        onTap: () {
+                          if (generating) {
+                            controller.stop();
+                          } else {
+                            final String text = textController.text.trim();
+                            if (text.isNotEmpty) {
+                              textController.clear();
+                              onSend(text);
+                            }
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -137,35 +120,51 @@ class ChatInputBar extends StatelessWidget {
   }
 }
 
-class _DeepThinkChip extends StatelessWidget {
-  const _DeepThinkChip({required this.active, required this.onTap});
+class _TogglePill extends StatelessWidget {
+  const _TogglePill({
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
 
+  final IconData icon;
+  final String label;
   final bool active;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final DSColors c = DSColors.of(context);
     return InkWell(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(999),
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        height: 38,
-        width: 38,
+        duration: DSType.fast,
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
         decoration: BoxDecoration(
-          color: active
-              ? kAccentColor.withValues(alpha: 0.9)
-              : scheme.onSurface.withValues(alpha: 0.06),
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: scheme.onSurface.withValues(alpha: active ? 0.0 : 0.08),
-          ),
+          color: active ? c.blueSoft : c.surface1,
+          border: Border.all(color: active ? DSColors.blue : c.divider),
+          borderRadius: BorderRadius.circular(999),
         ),
-        child: Icon(
-          Icons.auto_awesome,
-          size: 17,
-          color: active ? Colors.white : scheme.onSurface.withValues(alpha: 0.55),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(
+              icon,
+              size: 14,
+              color: active ? DSColors.blue : c.textSecondary,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: active ? DSColors.blue : c.textSecondary,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -185,12 +184,25 @@ class _SendButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassIconButton(
-      icon: Icon(
-        generating ? Icons.stop_rounded : Icons.arrow_upward_rounded,
-        size: 20,
+    final DSColors c = DSColors.of(context);
+    final Color bg = !enabled
+        ? c.surface2
+        : (generating ? c.error : DSColors.blue);
+    final Color fg = !enabled ? c.textTertiary : const Color(0xFFFFFFFF);
+
+    return GestureDetector(
+      onTap: enabled ? onTap : null,
+      child: AnimatedContainer(
+        duration: DSType.fast,
+        width: 50,
+        height: 50,
+        decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+        child: Icon(
+          generating ? Icons.stop_rounded : Icons.arrow_upward_rounded,
+          size: generating ? 20 : 22,
+          color: fg,
+        ),
       ),
-      onPressed: enabled ? onTap : null,
     );
   }
 }

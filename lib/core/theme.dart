@@ -13,10 +13,8 @@ class AppWallpaper {
 }
 
 const List<AppWallpaper> kWallpapers = <AppWallpaper>[
-  AppWallpaper(
-    '极夜',
-    <Color>[Color(0xFF0B1020), Color(0xFF1B2A4A), Color(0xFF2E1B4A)],
-  ),
+  // 索引 0：不做渐变，直接用主题画布色（最接近官方观感）
+  AppWallpaper('纯净', <Color>[Color(0xFF0E0E10), Color(0xFF0E0E10)]),
   AppWallpaper(
     '晨雾',
     <Color>[Color(0xFFE8EEF7), Color(0xFFCFE0F5), Color(0xFFF3D9E8)],

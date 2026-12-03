@@ -1,13 +1,17 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 
-import '../core/theme.dart';
+import '../core/deepseek_theme.dart';
 import '../models/chat_message.dart';
 import 'reasoning_panel.dart';
 import 'thinking_dots.dart';
 
-/// 单条消息气泡。
+/// 一条消息。
+///
+/// 严格按 DeepSeek 官方规范：
+/// - 用户消息：蓝色软底气泡，非对称圆角 18/18/4/18，右对齐，最大 78% 宽；
+/// - 助手消息：**不套气泡**，全宽左对齐，顶部只显示 logo + 模型名。
 class MessageBubble extends StatelessWidget {
   const MessageBubble({
     super.key,
@@ -26,289 +30,208 @@ class MessageBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return message.isUser ? _buildUser(context) : _buildAssistant(context);
+    return message.isUser ? _user(context) : _assistant(context);
   }
 
-  Widget _buildUser(BuildContext context) {
+  Widget _user(BuildContext context) {
+    final DSColors c = DSColors.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: <Widget>[
-          Flexible(
-            child: Container(
-              constraints: BoxConstraints(
-                maxWidth: MediaQuery.sizeOf(context).width * 0.78,
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: <Color>[
-                    kAccentColor.withValues(alpha: 0.92),
-                    kAccentColor.withValues(alpha: 0.78),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(kBubbleRadius),
-                  topRight: Radius.circular(kBubbleRadius),
-                  bottomLeft: Radius.circular(kBubbleRadius),
-                  bottomRight: Radius.circular(6),
-                ),
-                boxShadow: <BoxShadow>[
-                  BoxShadow(
-                    color: kAccentColor.withValues(alpha: 0.28),
-                    blurRadius: 14,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Text(
-                message.content,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 15.5,
-                  height: 1.42,
-                ),
-              ),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: Container(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).width * 0.78,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: c.blueSoft,
+            border: Border.all(color: c.blueBorder),
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(18),
+              topRight: Radius.circular(18),
+              bottomLeft: Radius.circular(18),
+              bottomRight: Radius.circular(4),
             ),
           ),
-        ],
+          child: Text(
+            message.content,
+            style: TextStyle(
+              fontSize: DSType.body,
+              height: 1.5,
+              color: c.textPrimary,
+            ),
+          ),
+        ),
       ),
     );
   }
 
-  Widget _buildAssistant(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final Brightness brightness = Theme.of(context).brightness;
+  Widget _assistant(BuildContext context) {
+    final DSColors c = DSColors.of(context);
     final bool hasText = message.content.trim().isNotEmpty;
     final bool streaming = message.isStreaming;
+    final String modelLabel = (message.model ?? 'deepseek-chat').contains('reasoner')
+        ? 'DeepSeek-R1'
+        : 'DeepSeek-V3';
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.only(top: 10, bottom: 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          ReasoningPanel(message: message),
-          Container(
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: brightness == Brightness.dark
-                  ? Colors.white.withValues(alpha: 0.055)
-                  : Colors.white.withValues(alpha: 0.62),
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(6),
-                topRight: Radius.circular(kBubbleRadius),
-                bottomLeft: Radius.circular(kBubbleRadius),
-                bottomRight: Radius.circular(kBubbleRadius),
+          // 头部：logo + 模型名
+          Row(
+            children: <Widget>[
+              Container(
+                width: 18,
+                height: 18,
+                decoration: const BoxDecoration(
+                  color: DSColors.blue,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.auto_awesome,
+                  size: 11,
+                  color: Color(0xFFFFFFFF),
+                ),
               ),
-              border: Border.all(
-                color: scheme.onSurface.withValues(alpha: 0.07),
-              ),
+              const SizedBox(width: 7),
+              Text(modelLabel, style: DSType.metaStyle(c, w: FontWeight.w600)),
+              if (streaming) ...<Widget>[
+                const SizedBox(width: 8),
+                Text('生成中', style: TextStyle(fontSize: 11, color: c.textTertiary)),
+              ],
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (message.hasReasoning) ReasoningPanel(message: message),
+          if (hasText)
+            MarkdownBody(
+              data: message.content,
+              selectable: true,
+              styleSheet: _markdown(c),
+            )
+          else if (streaming)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: ThinkingDots(color: c.textSecondary),
             ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+          if (message.status == MessageStatus.error && message.errorText != null)
+            Container(
+              margin: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: c.error.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: c.error.withValues(alpha: 0.25)),
+              ),
+              child: Row(
                 children: <Widget>[
-                  if (hasText)
-                    MarkdownBody(
-                      data: message.content,
-                      selectable: true,
-                      styleSheet: _markdownStyle(context),
-                    )
-                  else if (streaming)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 4),
-                      child: ThinkingDots(),
+                  Icon(Icons.error_outline, size: 15, color: c.error),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      message.errorText!,
+                      style: TextStyle(fontSize: 13, height: 1.4, color: c.error),
                     ),
-                  if (streaming && hasText)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 2),
-                      child: _StreamingCursor(),
-                    ),
-                  if (message.status == MessageStatus.error) ...<Widget>[
-                    if (message.errorText != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Text(
-                          message.errorText!,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: scheme.error,
-                            height: 1.4,
-                          ),
-                        ),
-                      ),
-                    if (onRegenerate != null)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          onPressed: onRegenerate,
-                          icon: const Icon(Icons.refresh, size: 16),
-                          label: const Text('重试', style: TextStyle(fontSize: 13)),
-                          style: TextButton.styleFrom(
-                            foregroundColor: scheme.error,
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            minimumSize: const Size(0, 32),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                        ),
-                      ),
-                  ],
-                  if (!streaming && message.status != MessageStatus.error)
-                    _MessageActions(
-                      onCopy: onCopy,
-                      onRegenerate: isLast ? onRegenerate : null,
-                      onDelete: onDelete,
-                    ),
+                  ),
                 ],
               ),
             ),
-          ),
           if (message.status == MessageStatus.stopped)
             Padding(
-              padding: const EdgeInsets.only(left: 4, top: 4),
-              child: Text(
-                '已停止生成',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: scheme.onSurface.withValues(alpha: 0.45),
-                ),
-              ),
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('已停止', style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
+            ),
+          if (!streaming)
+            _Actions(
+              colors: c,
+              onCopy: onCopy,
+              onRegenerate: isLast ? onRegenerate : null,
+              onDelete: onDelete,
             ),
         ],
       ),
     );
   }
 
-  MarkdownStyleSheet _markdownStyle(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final Color text = scheme.onSurface;
+  MarkdownStyleSheet _markdown(DSColors c) {
     return MarkdownStyleSheet(
-      p: TextStyle(fontSize: 15.2, height: 1.55, color: text),
-      h1: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: text),
-      h2: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: text),
-      h3: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: text),
+      p: TextStyle(fontSize: DSType.body, height: 1.6, color: c.textPrimary),
+      h1: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: c.textPrimary, height: 1.3),
+      h2: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: c.textPrimary, height: 1.3),
+      h3: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: c.textPrimary, height: 1.3),
       code: TextStyle(
-        fontSize: 13,
+        fontSize: DSType.code,
         fontFamily: 'monospace',
-        color: text.withValues(alpha: 0.9),
-        backgroundColor: scheme.onSurface.withValues(alpha: 0.06),
+        color: c.codeToken,
+        backgroundColor: Colors.transparent,
       ),
       codeblockDecoration: BoxDecoration(
-        color: scheme.onSurface.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(10),
+        color: c.codeBg,
+        borderRadius: BorderRadius.circular(8),
       ),
       codeblockPadding: const EdgeInsets.all(12),
       blockquoteDecoration: BoxDecoration(
-        color: scheme.onSurface.withValues(alpha: 0.04),
-        border: Border(
-          left: BorderSide(color: kAccentColor.withValues(alpha: 0.6), width: 3),
+        color: c.reasoningBg,
+        border: const Border(left: BorderSide(color: DSColors.blue, width: 2)),
+        borderRadius: const BorderRadius.only(
+          topRight: Radius.circular(8),
+          bottomRight: Radius.circular(8),
         ),
       ),
-      blockquotePadding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-      listBullet: TextStyle(fontSize: 15, color: text),
-      a: TextStyle(color: kAccentColor, decoration: TextDecoration.none),
-    );
-  }
-}
-
-class _StreamingCursor extends StatefulWidget {
-  const _StreamingCursor();
-
-  @override
-  State<_StreamingCursor> createState() => _StreamingCursorState();
-}
-
-class _StreamingCursorState extends State<_StreamingCursor>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  )..repeat(reverse: true);
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: _controller,
-      child: Text(
-        '▍',
-        style: TextStyle(
-          fontSize: 14,
-          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-        ),
+      blockquotePadding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      blockquote: TextStyle(fontSize: 14, height: 1.5, color: c.textSecondary),
+      listBullet: TextStyle(fontSize: 14.5, color: c.textPrimary),
+      a: TextStyle(color: DSColors.blue, decoration: TextDecoration.none),
+      horizontalRuleDecoration: BoxDecoration(
+        border: Border(top: BorderSide(color: c.divider)),
       ),
     );
   }
 }
 
-class _MessageActions extends StatelessWidget {
-  const _MessageActions({this.onCopy, this.onRegenerate, this.onDelete});
+class _Actions extends StatelessWidget {
+  const _Actions({
+    required this.colors,
+    this.onCopy,
+    this.onRegenerate,
+    this.onDelete,
+  });
 
+  final DSColors colors;
   final VoidCallback? onCopy;
   final VoidCallback? onRegenerate;
   final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
-    final Color color =
-        Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.4);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        if (onCopy != null)
-          _ActionIcon(
-            icon: Icons.copy_rounded,
-            color: color,
-            onTap: () async {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, left: 1),
+      child: Row(
+        children: <Widget>[
+          if (onCopy != null)
+            _icon(Icons.copy_rounded, () async {
               onCopy!();
               await HapticFeedback.selectionClick();
-            },
-          ),
-        if (onRegenerate != null)
-          _ActionIcon(
-            icon: Icons.refresh_rounded,
-            color: color,
-            onTap: onRegenerate!,
-          ),
-        if (onDelete != null)
-          _ActionIcon(
-            icon: Icons.delete_outline_rounded,
-            color: color,
-            onTap: onDelete!,
-          ),
-      ],
+            }),
+          if (onRegenerate != null)
+            _icon(Icons.refresh_rounded, onRegenerate!),
+          if (onDelete != null)
+            _icon(Icons.delete_outline_rounded, onDelete!),
+        ],
+      ),
     );
   }
-}
 
-class _ActionIcon extends StatelessWidget {
-  const _ActionIcon({
-    required this.icon,
-    required this.color,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _icon(IconData icon, VoidCallback onTap) {
     return InkWell(
       borderRadius: BorderRadius.circular(8),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.all(6),
-        child: Icon(icon, size: 15, color: color),
+        padding: const EdgeInsets.fromLTRB(2, 6, 12, 6),
+        child: Icon(icon, size: 15, color: colors.textTertiary),
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../api/deepseek_client.dart';
 import '../core/app_settings.dart';
+import '../core/deepseek_theme.dart';
 import '../core/theme.dart';
 import '../state/app_controller.dart';
 import 'onboarding_screen.dart';
@@ -374,6 +375,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _wallpaper(AppSettings s) {
+    if (s.wallpaperIndex <= 0) {
+      return ColoredBox(color: DSColors.of(context).canvas);
+    }
     final AppWallpaper wp = kWallpapers[s.wallpaperIndex % kWallpapers.length];
     return DecoratedBox(
       decoration: BoxDecoration(
