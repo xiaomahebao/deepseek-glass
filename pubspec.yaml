@@ -1,0 +1,48 @@
+name: deepseek_glass
+description: 绑定自有 API Key 的 DeepSeek 手机客户端，iOS 26/27 液态玻璃界面
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+  flutter: '>=3.41.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  cupertino_icons: ^1.0.8
+
+  # iOS 26/27 Liquid Glass 组件库（零第三方依赖，Android 走 Impeller）
+  liquid_glass_widgets: ^1.25.0
+
+  # 网络（SSE 流式）
+  dio: ^5.11.1
+
+  # API Key 加密存储（Android Keystore / iOS Keychain）
+  flutter_secure_storage: ^11.2.0
+
+  # 普通设置项
+  shared_preferences: ^2.5.6
+
+  # Markdown 渲染
+  flutter_markdown: ^0.7.7+1
+
+  # 代码高亮
+  highlight: ^0.7.0
+
+  # 会话 / 消息 id
+  uuid: ^4.6.0
+
+  # 会话文件存储目录
+  path_provider: ^2.1.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

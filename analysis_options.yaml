@@ -1,0 +1,19 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  errors:
+    # 第三方库偶尔会用到较新的注解目标，忽略即可
+    invalid_annotation_target: ignore
+  exclude:
+    - '**/*.g.dart'
+    - '**/*.freezed.dart'
+    - build/**
+    - web/**
+
+linter:
+  rules:
+    prefer_const_constructors: false
+    avoid_print: false
+
+diagnostics:
+  deprecated_member_use: ignore
