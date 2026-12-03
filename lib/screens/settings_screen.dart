@@ -185,12 +185,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     leading: const Icon(Icons.memory_rounded, size: 19),
                     title: const Text('模型'),
                     trailing: Text(
-                      kSupportedModels
-                          .firstWhere(
-                            (DeepSeekModel m) => m.id == s.model,
-                            orElse: () => kSupportedModels.first,
-                          )
-                          .label,
+                      c.models
+                              .where((DeepSeekModel m) => m.id == s.model)
+                              .map((DeepSeekModel m) => m.label)
+                              .firstOrNull ??
+                          s.model,
                       style: const TextStyle(fontSize: 13),
                     ),
                     onTap: () => _pickModel(s),
@@ -324,32 +323,115 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _pickModel(AppSettings s) async {
+    // 打开前先按当前 Key 刷新一次，拉不到的模型不会出现在列表里
+    await c.refreshModels();
+    if (!mounted) return;
+
     await showDialog<void>(
       context: context,
-      builder: (BuildContext ctx) => SimpleDialog(
-        title: const Text('选择模型'),
-        children: <Widget>[
-          for (final DeepSeekModel m in kSupportedModels)
-            SimpleDialogOption(
-              onPressed: () {
-                Navigator.of(ctx).pop();
-                _save(s.copyWith(model: m.id));
-              },
-              child: Row(
-                children: <Widget>[
-                  Expanded(child: Text(m.label)),
-                  if (s.model == m.id)
-                    Icon(
-                      Icons.check_rounded,
-                      size: 18,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                ],
+      builder: (BuildContext ctx) => StatefulBuilder(
+        builder: (BuildContext ctx, StateSetter setLocal) {
+          final List<DeepSeekModel> list = c.models;
+          return SimpleDialog(
+            title: const Text('选择模型'),
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(
+                  '按当前 API Key 拉取，共 ${list.length} 个',
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                ),
               ),
-            ),
+              const SizedBox(height: 6),
+              for (final DeepSeekModel m in list)
+                SimpleDialogOption(
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    _save(s.copyWith(model: m.id));
+                  },
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(m.label, style: const TextStyle(fontSize: 15)),
+                            Text(
+                              m.id,
+                              style: const TextStyle(fontSize: 11.5, color: Colors.grey),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (s.model == m.id)
+                        Icon(
+                          Icons.check_rounded,
+                          size: 18,
+                          color: Theme.of(ctx).colorScheme.primary,
+                        ),
+                    ],
+                  ),
+                ),
+              const Divider(height: 12),
+              SimpleDialogOption(
+                onPressed: () async {
+                  await c.refreshModels();
+                  if (ctx.mounted) setLocal(() {});
+                },
+                child: const Row(
+                  children: <Widget>[
+                    Icon(Icons.refresh_rounded, size: 18),
+                    SizedBox(width: 8),
+                    Text('刷新模型列表', style: TextStyle(fontSize: 14)),
+                  ],
+                ),
+              ),
+              SimpleDialogOption(
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  _manualModel(s);
+                },
+                child: const Row(
+                  children: <Widget>[
+                    Icon(Icons.keyboard_alt_outlined, size: 18),
+                    SizedBox(width: 8),
+                    Text('手动输入模型名', style: TextStyle(fontSize: 14)),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _manualModel(AppSettings s) async {
+    final TextEditingController edit = TextEditingController(text: s.model);
+    final String? result = await showDialog<String>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: const Text('手动输入模型名'),
+        content: TextField(
+          controller: edit,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: '例如 deepseek-chat',
+            helperText: '用于第三方兼容接口的自定义模型名',
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('取消')),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(edit.text),
+            child: const Text('保存'),
+          ),
         ],
       ),
     );
+    if (result != null && result.trim().isNotEmpty) {
+      await _save(s.copyWith(model: result.trim()));
+    }
   }
 
   Future<void> _confirmClear() async {

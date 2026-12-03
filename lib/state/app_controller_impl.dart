@@ -35,6 +35,7 @@ class AppControllerImpl extends AppController {
   bool _generating = false;
   String? _error;
   DeepSeekBalance _balance = const DeepSeekBalance(isAvailable: false);
+  List<DeepSeekModel> _models = kSupportedModels;
   DeepSeekUsage? _lastUsage;
 
   DeepSeekClient? _client;
@@ -77,6 +78,8 @@ class AppControllerImpl extends AppController {
   String? get lastError => _error;
   @override
   DeepSeekBalance get balance => _balance;
+  @override
+  List<DeepSeekModel> get models => _models;
 
   /// 当前回复的用量（UI 可选展示）。
   DeepSeekUsage? get lastUsage => _lastUsage;
@@ -114,6 +117,8 @@ class AppControllerImpl extends AppController {
       await _settingsStore.writeApiKey(trimmed);
       _client?.dispose();
       _client = null;
+      // 换 Key 后立刻按新账号拉一次模型列表
+      unawaited(refreshModels());
     }
     notifyListeners();
   }
@@ -136,6 +141,17 @@ class AppControllerImpl extends AppController {
       _clientBase = _settings.baseUrl;
     }
     return _client!;
+  }
+
+  @override
+  Future<void> refreshModels() async {
+    if (!hasApiKey) return;
+    final List<DeepSeekModel> list =
+        await _clientForCurrentSettings().listModels();
+    if (list.isNotEmpty) {
+      _models = list;
+      notifyListeners();
+    }
   }
 
   @override

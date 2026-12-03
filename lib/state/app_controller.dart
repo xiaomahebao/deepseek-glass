@@ -36,6 +36,9 @@ abstract class AppController extends ChangeNotifier {
   /// 余额（可能为未查询状态）。
   DeepSeekBalance get balance;
 
+  /// 当前 Key 可用的模型列表（未拉取时是内置默认值）。
+  List<DeepSeekModel> get models;
+
   Future<void> init();
 
   // ---- 设置 ----
@@ -46,6 +49,9 @@ abstract class AppController extends ChangeNotifier {
   Future<void> clearApiKey();
 
   Future<void> refreshBalance();
+
+  /// 重新拉取模型列表。
+  Future<void> refreshModels();
 
   // ---- 会话 ----
 

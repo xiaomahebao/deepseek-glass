@@ -114,6 +114,10 @@ abstract class DeepSeekClient {
   /// 流式发送。会一直 emit 到收到 `[DONE]` 或流被取消。
   Stream<DeepSeekStreamEvent> sendChat(ChatRequest request);
 
+  /// 拉取当前 Key 可用的模型列表（`GET /models`）。
+  /// 失败时回落到内置默认列表。
+  Future<List<DeepSeekModel>> listModels();
+
   /// 查询余额，失败时返回 `isAvailable: false`。
   Future<DeepSeekBalance> fetchBalance();
 

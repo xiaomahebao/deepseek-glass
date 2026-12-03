@@ -176,6 +176,52 @@ class DeepSeekClientImpl implements DeepSeekClient {
   }
 
   @override
+  Future<List<DeepSeekModel>> listModels() async {
+    try {
+      final Response<Map<String, dynamic>> resp =
+          await _dio.get<Map<String, dynamic>>(
+        '/models',
+        options: Options(validateStatus: (int? code) => code != null && code < 500),
+      );
+      final Object? data = resp.data?['data'];
+      if (data is List && data.isNotEmpty) {
+        final List<DeepSeekModel> models = <DeepSeekModel>[];
+        for (final Object? item in data) {
+          if (item is! Map) continue;
+          final String id = item['id']?.toString() ?? '';
+          if (id.isEmpty) continue;
+          models.add(DeepSeekModel(id, _prettyLabel(id),
+              supportsReasoning: id.contains('reason')));
+        }
+        if (models.isNotEmpty) return models;
+      }
+    } catch (_) {
+      // 忽略，回落到默认
+    }
+    return kSupportedModels;
+  }
+
+  /// `deepseek-chat` → `DeepSeek V3`，其余模型原样美化。
+  static String _prettyLabel(String id) {
+    switch (id) {
+      case 'deepseek-chat':
+        return 'DeepSeek V3';
+      case 'deepseek-reasoner':
+        return 'DeepSeek R1';
+    }
+    final List<String> parts = id.split('-');
+    final String head = parts.first.isEmpty
+        ? id
+        : parts.first[0].toUpperCase() + parts.first.substring(1);
+    if (parts.length == 1) return head;
+    final String tail = parts
+        .sublist(1)
+        .map((String p) => p.isEmpty ? p : p[0].toUpperCase() + p.substring(1))
+        .join(' ');
+    return '$head $tail';
+  }
+
+  @override
   Future<DeepSeekBalance> fetchBalance() async {
     try {
       final Response<Map<String, dynamic>> resp =
