@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/deepseek_theme.dart';
 import 'screens/chat_screen.dart';
+import 'screens/home_shell.dart';
 import 'screens/onboarding_screen.dart';
 import 'state/app_controller_impl.dart';
 
@@ -80,7 +81,7 @@ class _DeepSeekGlassAppState extends State<DeepSeekGlassApp> {
               if (!_controller.hasApiKey && !_controller.settings.skipOnboarding) {
                 return OnboardingScreen(controller: _controller);
               }
-              return ChatScreen(controller: _controller);
+              return HomeShell(controller: _controller);
             },
           ),
         );

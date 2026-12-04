@@ -56,7 +56,7 @@ class DSColors {
     blueBorder: Color(0xFF2A3360),
     textPrimary: Color(0xFFECECEC),
     textSecondary: Color(0xFF9A9BA0),
-    textTertiary: Color(0xFF6A6B70),
+    textTertiary: Color(0xFF8E8E93),
     reasoningText: Color(0xFF8A8B90),
     codeBg: Color(0xFF232428),
     codeToken: Color(0xFFC5CDFF),
@@ -75,7 +75,7 @@ class DSColors {
     blueBorder: Color(0xFFC9D2FF),
     textPrimary: Color(0xFF1A1B1E),
     textSecondary: Color(0xFF6A6B70),
-    textTertiary: Color(0xFF9A9BA0),
+    textTertiary: Color(0xFF8E8E93),
     reasoningText: Color(0xFF6E6F74),
     codeBg: Color(0xFFECEEF2),
     codeToken: Color(0xFF3B57E0),
@@ -91,13 +91,16 @@ class DSColors {
 class DSType {
   const DSType._();
 
-  static const double screenTitle = 26;
-  static const double sectionTitle = 18;
-  static const double body = 15;
-  static const double action = 14;
+  // iOS 字号阶梯：Body 17 / Callout 16 / Subhead 15 / Footnote 13 / Caption 11
+  static const double screenTitle = 28;
+  static const double sectionTitle = 20;
+  static const double body = 17;
+  static const double callout = 16;
+  static const double subhead = 15;
+  static const double action = 16;
   static const double meta = 13;
-  static const double reasoning = 13;
-  static const double caption = 12;
+  static const double reasoning = 14;
+  static const double caption = 11;
   static const double code = 13;
 
   static const Duration fast = Duration(milliseconds: 150);

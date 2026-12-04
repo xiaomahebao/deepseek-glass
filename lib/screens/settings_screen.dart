@@ -10,9 +10,12 @@ import 'onboarding_screen.dart';
 
 /// 设置页：iOS 原生 inset-grouped 列表观感。
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, required this.controller});
+  const SettingsScreen({super.key, required this.controller, this.embedded = false});
 
   final AppController controller;
+
+  /// 作为顶层 tab 嵌入时，不需要关闭按钮。
+  final bool embedded;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -111,12 +114,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               '设置',
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: d.textPrimary),
             ),
-            trailing: CupertinoButton(
-              padding: EdgeInsets.zero,
-              minimumSize: const Size(40, 40),
-              onPressed: () => Navigator.of(context).maybePop(),
-              child: Icon(Icons.close_rounded, size: 22, color: d.textSecondary),
-            ),
+            trailing: widget.embedded
+                ? null
+                : CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(44, 44),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    child: Icon(Icons.close_rounded, size: 22, color: d.textSecondary),
+                  ),
             backgroundColor: d.canvas.withValues(alpha: 0.94),
             border: Border(bottom: BorderSide(color: d.divider, width: 0.5)),
           ),
@@ -296,7 +301,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Column(
                   children: <Widget>[
                     Text(
-                      'DeepSeek Glass v2.0.0',
+                      'DeepSeek Glass v3.0.0',
                       style: TextStyle(fontSize: 11.5, color: d.textTertiary),
                     ),
                     const SizedBox(height: 4),

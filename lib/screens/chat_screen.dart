@@ -12,7 +12,6 @@ import '../widgets/chat_input_bar.dart';
 import '../widgets/conversation_drawer.dart';
 import '../widgets/message_bubble.dart';
 import '../widgets/pressable.dart';
-import 'settings_screen.dart';
 
 /// 主对话页，iOS 观感（Cupertino 导航栏 + 原生列表手感）。
 class ChatScreen extends StatefulWidget {
@@ -114,30 +113,15 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
         leading: CupertinoButton(
           padding: EdgeInsets.zero,
-          minimumSize: const Size(40, 40),
+          minimumSize: const Size(44, 44),
           onPressed: () => _openDrawer(context),
           child: Icon(Icons.menu_rounded, size: 22, color: c.textSecondary),
         ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            CupertinoButton(
-              padding: EdgeInsets.zero,
-              minimumSize: const Size(40, 40),
-              onPressed: () => widget.controller.newConversation(),
-              child: Icon(Icons.add_rounded, size: 24, color: c.textSecondary),
-            ),
-            CupertinoButton(
-              padding: EdgeInsets.zero,
-              minimumSize: const Size(40, 40),
-              onPressed: () => Navigator.of(context).push(
-                CupertinoPageRoute<void>(
-                  builder: (BuildContext _) => SettingsScreen(controller: widget.controller),
-                ),
-              ),
-              child: Icon(Icons.tune_rounded, size: 21, color: c.textSecondary),
-            ),
-          ],
+        trailing: CupertinoButton(
+          padding: EdgeInsets.zero,
+          minimumSize: const Size(44, 44),
+          onPressed: () => widget.controller.newConversation(),
+          child: Icon(Icons.add_rounded, size: 24, color: c.textSecondary),
         ),
         backgroundColor: c.canvas.withValues(alpha: 0.94),
         border: Border(bottom: BorderSide(color: c.divider, width: 0.5)),

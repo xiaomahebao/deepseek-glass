@@ -58,7 +58,7 @@ class MessageBubble extends StatelessWidget {
             message.content,
             style: TextStyle(
               fontSize: DSType.body,
-              height: 1.5,
+              height: 1.45,
               color: c.textPrimary,
             ),
           ),
