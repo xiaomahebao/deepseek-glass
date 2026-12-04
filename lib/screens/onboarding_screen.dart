@@ -1,11 +1,10 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../core/deepseek_theme.dart';
 import '../state/app_controller.dart';
 
-/// 首次启动：填写自己的 API Key。
-/// 视觉按官方规范：纯净画布、单一蓝色强调、克制的排版。
+/// 首次启动：填写自己的 API Key。iOS 观感。
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key, required this.controller});
 
@@ -45,146 +44,129 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     final DSColors c = DSColors.of(context);
-    return ColoredBox(
-      color: c.canvas,
+    return CupertinoPageScaffold(
+      backgroundColor: c.canvas,
       child: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 32),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Container(
-                  width: 58,
-                  height: 58,
-                  decoration: const BoxDecoration(
-                    color: DSColors.blue,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.auto_awesome, color: Color(0xFFFFFFFF), size: 28),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Container(
+                width: 56,
+                height: 56,
+                decoration: const BoxDecoration(color: DSColors.blue, shape: BoxShape.circle),
+                child: const Icon(Icons.auto_awesome, color: Color(0xFFFFFFFF), size: 27),
+              ),
+              const SizedBox(height: 22),
+              Text(
+                'DeepSeek',
+                style: TextStyle(
+                  fontSize: 32,
+                  fontWeight: FontWeight.w800,
+                  height: 1.15,
+                  letterSpacing: -0.4,
+                  color: c.textPrimary,
                 ),
-                const SizedBox(height: 24),
-                Text(
-                  'DeepSeek',
-                  style: TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.w800,
-                    height: 1.15,
-                    letterSpacing: -0.4,
-                    color: c.textPrimary,
-                  ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '用你自己的 API Key 对话',
+                style: TextStyle(fontSize: 15, color: c.textSecondary),
+              ),
+              const SizedBox(height: 30),
+              Text(
+                'API KEY',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.6,
+                  color: c.textTertiary,
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  '用你自己的 API Key 对话',
-                  style: TextStyle(fontSize: 15, color: c.textSecondary),
+              ),
+              const SizedBox(height: 8),
+              CupertinoTextField(
+                controller: _key,
+                obscureText: _obscure,
+                autocorrect: false,
+                enableSuggestions: false,
+                placeholder: 'sk-...',
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+                style: TextStyle(fontSize: 15, letterSpacing: 0.3, color: c.textPrimary),
+                decoration: BoxDecoration(
+                  color: c.surface1,
+                  border: Border.all(color: c.divider),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                const SizedBox(height: 32),
-                Text(
-                  'API KEY',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.6,
-                    color: c.textTertiary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  decoration: BoxDecoration(
-                    color: c.surface1,
-                    border: Border.all(color: c.divider),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: TextField(
-                    controller: _key,
-                    obscureText: _obscure,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    cursorColor: DSColors.blue,
-                    style: TextStyle(fontSize: 15, letterSpacing: 0.3, color: c.textPrimary),
-                    decoration: InputDecoration(
-                      hintText: 'sk-...',
-                      hintStyle: TextStyle(color: c.textTertiary, fontSize: 15),
-                      border: InputBorder.none,
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                          size: 19,
-                          color: c.textTertiary,
-                        ),
-                        onPressed: () => setState(() => _obscure = !_obscure),
-                      ),
+                suffix: Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(36, 36),
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                    child: Icon(
+                      _obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                      size: 19,
+                      color: c.textTertiary,
                     ),
                   ),
                 ),
-                if (_hint != null) ...<Widget>[
-                  const SizedBox(height: 10),
-                  Row(
-                    children: <Widget>[
-                      Icon(Icons.info_outline, size: 14, color: c.error),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          _hint!,
-                          style: TextStyle(color: c.error, fontSize: 12.5),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: GlassButton.custom(
-                    width: double.infinity,
-                    height: 50,
-                    style: GlassButtonStyle.prominent,
-                    tintColor: DSColors.blue,
-                    enabled: !_saving,
-                    onTap: () {
-                      _start();
-                    },
-                    child: Center(
-                      child: Text(
-                        _saving ? '保存中…' : '开始使用',
-                        style: const TextStyle(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFFFFFFFF),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Center(
-                  child: TextButton(
-                    onPressed: () => widget.controller.saveSettings(
-                      widget.controller.settings.copyWith(skipOnboarding: true),
-                    ),
-                    style: TextButton.styleFrom(
-                      foregroundColor: c.textSecondary,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    ),
-                    child: const Text(
-                      '先不填，进去看看界面',
-                      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                _line(c, Icons.lock_outline, 'Key 只保存在本机系统密钥库'),
+              ),
+              if (_hint != null) ...<Widget>[
                 const SizedBox(height: 10),
-                _line(c, Icons.cloud_off_outlined, '请求直连 api.deepseek.com，不经第三方'),
-                const SizedBox(height: 10),
-                _line(c, Icons.open_in_new_rounded, '获取地址：platform.deepseek.com'),
+                Row(
+                  children: <Widget>[
+                    Icon(Icons.info_outline, size: 14, color: c.error),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(_hint!, style: TextStyle(color: c.error, fontSize: 12.5)),
+                    ),
+                  ],
+                ),
               ],
-            ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: CupertinoButton.filled(
+                  padding: EdgeInsets.zero,
+                  color: DSColors.blue,
+                  disabledColor: c.surface2,
+                  onPressed: _saving ? null : _start,
+                  child: Text(
+                    _saving ? '保存中…' : '开始使用',
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w600,
+                      color: _saving ? c.textTertiary : const Color(0xFFFFFFFF),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Center(
+                child: CupertinoButton(
+                  padding: EdgeInsets.zero,
+                  onPressed: () => widget.controller.saveSettings(
+                    widget.controller.settings.copyWith(skipOnboarding: true),
+                  ),
+                  child: Text(
+                    '先不填，进去看看界面',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                      color: c.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 22),
+              _line(c, Icons.lock_outline, 'Key 只保存在本机系统密钥库'),
+              const SizedBox(height: 9),
+              _line(c, Icons.cloud_off_outlined, '请求直连 api.deepseek.com，不经第三方'),
+              const SizedBox(height: 9),
+              _line(c, Icons.open_in_new_rounded, '获取地址：platform.deepseek.com'),
+            ],
           ),
         ),
       ),

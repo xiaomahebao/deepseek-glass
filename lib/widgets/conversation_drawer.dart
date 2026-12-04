@@ -1,352 +1,256 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
-import '../models/conversation.dart';
+import '../core/deepseek_theme.dart';
 import '../state/app_controller.dart';
-import 'pressable.dart';
+import '../widgets/pressable.dart';
+import '../models/conversation.dart';
 
-/// 打开会话列表抽屉。
-Future<void> showConversationDrawer(
-  BuildContext context,
-  AppController controller,
-) async {
-  await GlassModalSheet.show<void>(
+/// 会话列表：iOS 底部弹层观感。
+Future<void> showConversationDrawer(BuildContext context, AppController controller) {
+  return showCupertinoModalPopup<void>(
     context: context,
-    detents: const <GlassSheetDetent>{
-      GlassSheetDetent.medium,
-      GlassSheetDetent.large,
+    builder: (BuildContext ctx) {
+      final DSColors d = DSColors.of(ctx);
+      final double h = MediaQuery.sizeOf(ctx).height;
+      return Container(
+        height: h * 0.72,
+        decoration: BoxDecoration(
+          color: d.canvas,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+          border: Border.all(color: d.divider, width: 0.5),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: <Widget>[
+              // 抓手
+              Container(
+                width: 36,
+                height: 5,
+                margin: const EdgeInsets.only(top: 8, bottom: 6),
+                decoration: BoxDecoration(
+                  color: d.divider,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 12, 8),
+                child: Row(
+                  children: <Widget>[
+                    Text(
+                      '全部对话',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: d.textPrimary,
+                      ),
+                    ),
+                    const Spacer(),
+                    CupertinoButton(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(40, 40),
+                      onPressed: () async {
+                        await controller.newConversation();
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                      },
+                      child: const Icon(Icons.add_rounded, size: 24, color: DSColors.blue),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ListenableBuilder(
+                  listenable: controller,
+                  builder: (BuildContext context, Widget? _) {
+                    final List<Conversation> list = controller.conversations;
+                    if (list.isEmpty) {
+                      return Center(
+                        child: Text(
+                          '还没有对话',
+                          style: TextStyle(fontSize: 14, color: d.textTertiary),
+                        ),
+                      );
+                    }
+                    return ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      children: <Widget>[
+                        Container(
+                          decoration: BoxDecoration(
+                            color: d.surface1,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: d.divider, width: 0.5),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            children: <Widget>[
+                              for (int i = 0; i < list.length; i++) ...<Widget>[
+                                if (i > 0)
+                                  Divider(height: 0.5, thickness: 0.5, color: d.divider),
+                                _Row(
+                                  colors: d,
+                                  conversation: list[i],
+                                  current: list[i].id == controller.currentId,
+                                  onOpen: () async {
+                                    await controller.openConversation(list[i].id);
+                                    if (ctx.mounted) Navigator.of(ctx).pop();
+                                  },
+                                  onLongPress: () => _actions(ctx, controller, list[i]),
+                                  onDelete: () => controller.deleteConversation(list[i].id),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
     },
-    surfaceStyle: GlassSurfaceStyle.solid,
-    builder: (BuildContext sheetContext) => _ConversationSheet(
-      controller: controller,
-      sheetContext: sheetContext,
-    ),
   );
 }
 
-class _ConversationSheet extends StatelessWidget {
-  const _ConversationSheet({
-    required this.controller,
-    required this.sheetContext,
+class _Row extends StatelessWidget {
+  const _Row({
+    required this.colors,
+    required this.conversation,
+    required this.current,
+    required this.onOpen,
+    required this.onLongPress,
+    required this.onDelete,
   });
 
-  final AppController controller;
-  final BuildContext sheetContext;
+  final DSColors colors;
+  final Conversation conversation;
+  final bool current;
+  final VoidCallback onOpen;
+  final VoidCallback onLongPress;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: controller,
-      builder: (BuildContext context, Widget? _) {
-        final List<Conversation> list = controller.conversations;
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Dismissible(
+      key: ValueKey<String>(conversation.id),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        color: colors.error,
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 20),
+        child: const Icon(Icons.delete_outline_rounded, color: Color(0xFFFFFFFF)),
+      ),
+      onDismissed: (_) => onDelete(),
+      child: Pressable(
+        onTap: onOpen,
+        onLongPress: onLongPress,
+        scale: 0.99,
+        child: Container(
+          color: current ? colors.blueSoft : Colors.transparent,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          child: Row(
             children: <Widget>[
-              Row(
-                children: <Widget>[
-                  const Text(
-                    '全部对话',
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-                  ),
-                  const Spacer(),
-                  GlassIconButton(
-                    icon: const Icon(Icons.add_rounded, size: 20),
-                    onPressed: () async {
-                      await controller.newConversation();
-                      if (sheetContext.mounted) Navigator.of(sheetContext).pop();
-                    },
-                  ),
-                ],
+              Icon(
+                conversation.pinned ? Icons.push_pin_rounded : Icons.chat_bubble_outline_rounded,
+                size: 18,
+                color: conversation.pinned ? DSColors.blue : colors.textSecondary,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(width: 12),
               Expanded(
-                child: list.isEmpty
-                    ? Center(
-                        child: Text(
-                          '还没有对话',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurface
-                                .withValues(alpha: 0.45),
-                          ),
-                        ),
-                      )
-                    : GlassSwipeActionScope(
-                        child: ListView(
-                        padding: EdgeInsets.zero,
-                        children: <Widget>[
-                          GlassGroupedSection(
-                            surfaceStyle: GlassSurfaceStyle.solid,
-                            children: <Widget>[
-                              for (final Conversation conv in list)
-                                _ConversationRow(
-                                  conversation: conv,
-                                  controller: controller,
-                                  isCurrent: conv.id == controller.currentId,
-                                  onOpen: () async {
-                                    await controller.openConversation(conv.id);
-                                    if (sheetContext.mounted) {
-                                      Navigator.of(sheetContext).pop();
-                                    }
-                                  },
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                      ),
+                child: Text(
+                  conversation.displayTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: colors.textPrimary,
+                    fontWeight: current ? FontWeight.w600 : FontWeight.w400,
+                  ),
+                ),
               ),
+              if (current)
+                const Icon(Icons.check_rounded, size: 18, color: DSColors.blue),
             ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
 
-class _ConversationRow extends StatelessWidget {
-  const _ConversationRow({
-    required this.conversation,
-    required this.controller,
-    required this.isCurrent,
-    required this.onOpen,
-  });
-
-  final Conversation conversation;
-  final AppController controller;
-  final bool isCurrent;
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final bool dark = Theme.of(context).brightness == Brightness.dark;
-
-    return Pressable(
-      onLongPress: () => _showActions(context),
-      child: Container(
-        color: isCurrent
-            ? (dark
-                ? Colors.white.withValues(alpha: 0.06)
-                : Colors.black.withValues(alpha: 0.03))
-            : Colors.transparent,
-        child: GlassListTile(
-          trailingSwipeActions: <GlassSwipeAction>[
-            GlassSwipeAction(
-              icon: const Icon(Icons.delete_outline_rounded, size: 20),
-              label: const Text('删除'),
-              isDestructive: true,
-              onTap: () => controller.deleteConversation(conversation.id),
-            ),
-          ],
-          onDismissed: () => controller.deleteConversation(conversation.id),
-          leading: Icon(
-            conversation.pinned
-                ? Icons.push_pin_rounded
-                : Icons.chat_bubble_outline_rounded,
-            size: 19,
-            color: conversation.pinned
-                ? scheme.primary
-                : scheme.onSurface.withValues(alpha: 0.6),
-          ),
-          title: Text(
-            conversation.displayTitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: isCurrent ? FontWeight.w600 : FontWeight.w400,
-            ),
-          ),
-          trailing: GlassPullDownButton(
-            icon: Icon(
-              Icons.more_horiz_rounded,
-              size: 19,
-              color: scheme.onSurface.withValues(alpha: 0.55),
-            ),
-            items: <GlassMenuItem>[
-              GlassMenuItem(
-                title: '重命名',
-                icon: const Icon(Icons.edit_outlined, size: 18),
-                onTap: () => _rename(context),
-              ),
-              GlassMenuItem(
-                title: conversation.pinned ? '取消置顶' : '置顶',
-                icon: Icon(
-                  conversation.pinned
-                      ? Icons.push_pin_outlined
-                      : Icons.push_pin_rounded,
-                  size: 18,
-                ),
-                onTap: () =>
-                    controller.pinConversation(conversation.id, !conversation.pinned),
-              ),
-              GlassMenuItem(
-                title: '删除',
-                icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                isDestructive: true,
-                onTap: () => _delete(context),
-              ),
-            ],
-          ),
-          onTap: onOpen,
+Future<void> _actions(BuildContext context, AppController controller, Conversation conv) async {
+  final DSColors d = DSColors.of(context);
+  final String? action = await showCupertinoModalPopup<String>(
+    context: context,
+    builder: (BuildContext ctx) => CupertinoActionSheet(
+      actions: <Widget>[
+        CupertinoActionSheetAction(
+          onPressed: () => Navigator.of(ctx).pop('rename'),
+          child: const Text('重命名'),
         ),
-      ),
-    );
-  }
-
-  Future<void> _showActions(BuildContext context) async {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (BuildContext ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              _SheetAction(
-                icon: Icons.edit_outlined,
-                label: '重命名',
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  _rename(context);
-                },
-              ),
-              _SheetAction(
-                icon: conversation.pinned
-                    ? Icons.push_pin_outlined
-                    : Icons.push_pin_rounded,
-                label: conversation.pinned ? '取消置顶' : '置顶',
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  controller.pinConversation(conversation.id, !conversation.pinned);
-                },
-              ),
-              _SheetAction(
-                icon: Icons.delete_outline_rounded,
-                label: '删除',
-                destructive: true,
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  _delete(context);
-                },
-              ),
-              const SizedBox(height: 4),
-              Text(
-                conversation.displayTitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11.5, color: scheme.onSurface.withValues(alpha: 0.4)),
-              ),
-            ],
-          ),
+        CupertinoActionSheetAction(
+          onPressed: () => Navigator.of(ctx).pop('pin'),
+          child: Text(conv.pinned ? '取消置顶' : '置顶'),
         ),
+        CupertinoActionSheetAction(
+          isDestructiveAction: true,
+          onPressed: () => Navigator.of(ctx).pop('delete'),
+          child: const Text('删除'),
+        ),
+      ],
+      cancelButton: CupertinoActionSheetAction(
+        isDefaultAction: true,
+        onPressed: () => Navigator.of(ctx).pop(),
+        child: const Text('取消'),
       ),
-    );
-  }
+    ),
+  );
+  if (action == null) return;
 
-  Future<void> _rename(BuildContext context) async {
-    final TextEditingController edit = TextEditingController(
-      text: conversation.title,
-    );
-    final String? next = await showDialog<String>(
+  if (action == 'pin') {
+    await controller.pinConversation(conv.id, !conv.pinned);
+    return;
+  }
+  if (action == 'delete') {
+    await controller.deleteConversation(conv.id);
+    return;
+  }
+  if (action == 'rename') {
+    final TextEditingController edit = TextEditingController(text: conv.title);
+    final String? name = await showCupertinoDialog<String>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => CupertinoAlertDialog(
         title: const Text('重命名对话'),
-        content: TextField(
-          controller: edit,
-          autofocus: true,
-          decoration: const InputDecoration(hintText: '对话名称'),
+        content: Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: CupertinoTextField(
+            controller: edit,
+            autofocus: true,
+            placeholder: '对话名称',
+            padding: const EdgeInsets.all(10),
+          ),
         ),
         actions: <Widget>[
-          TextButton(
+          CupertinoDialogAction(
             onPressed: () => Navigator.of(ctx).pop(),
             child: const Text('取消'),
           ),
-          TextButton(
+          CupertinoDialogAction(
+            isDefaultAction: true,
             onPressed: () => Navigator.of(ctx).pop(edit.text),
             child: const Text('保存'),
           ),
         ],
       ),
     );
-    if (next != null && next.trim().isNotEmpty) {
-      await controller.renameConversation(conversation.id, next);
+    edit.dispose();
+    if (name != null && name.trim().isNotEmpty) {
+      await controller.renameConversation(conv.id, name.trim());
     }
   }
-
-  Future<void> _delete(BuildContext context) async {
-    await GlassDialog.show<void>(
-      context: context,
-      title: '删除这条对话？',
-      message: '删除后无法恢复。',
-      actions: <GlassDialogAction>[
-        GlassDialogAction(
-          label: '取消',
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        GlassDialogAction(
-          label: '删除',
-          isDestructive: true,
-          onPressed: () {
-            Navigator.of(context).pop();
-            controller.deleteConversation(conversation.id);
-          },
-        ),
-      ],
-    );
-  }
-}
-
-
-class _SheetAction extends StatelessWidget {
-  const _SheetAction({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.destructive = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool destructive;
-
-  @override
-  Widget build(BuildContext context) {
-    final Brightness b = Theme.of(context).brightness;
-    final Color surface = b == Brightness.dark ? const Color(0xFF1A1B1E) : const Color(0xFFF5F6F8);
-    final Color divider = b == Brightness.dark ? const Color(0xFF2E2F33) : const Color(0xFFE4E6EB);
-    final Color fg = destructive
-        ? const Color(0xFFE5484D)
-        : (b == Brightness.dark ? const Color(0xFFECECEC) : const Color(0xFF1A1B1E));
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Pressable(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-          decoration: BoxDecoration(
-            color: surface,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: divider),
-          ),
-          child: Row(
-            children: <Widget>[
-              Icon(icon, size: 19, color: fg),
-              const SizedBox(width: 12),
-              Text(label, style: TextStyle(fontSize: 15, color: fg)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  // 防止未使用告警
+  d.textPrimary;
 }

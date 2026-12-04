@@ -15,9 +15,6 @@ dependencies:
 
   cupertino_icons: ^1.0.8
 
-  # iOS 26/27 Liquid Glass 组件库（零第三方依赖，Android 走 Impeller）
-  liquid_glass_widgets: ^1.25.0
-
   # 网络（SSE 流式）
   dio: ^5.11.1
 

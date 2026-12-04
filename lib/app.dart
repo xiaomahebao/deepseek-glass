@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/deepseek_theme.dart';
-import 'core/theme.dart';
 import 'screens/chat_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'state/app_controller_impl.dart';
@@ -18,8 +17,7 @@ class DeepSeekGlassApp extends StatefulWidget {
 
 class _DeepSeekGlassAppState extends State<DeepSeekGlassApp> {
   late final AppControllerImpl _controller;
-  final ValueNotifier<ThemeMode> _themeMode =
-      ValueNotifier<ThemeMode>(ThemeMode.system);
+  final ValueNotifier<ThemeMode> _themeMode = ValueNotifier<ThemeMode>(ThemeMode.system);
   bool _booting = true;
 
   @override
@@ -64,19 +62,17 @@ class _DeepSeekGlassAppState extends State<DeepSeekGlassApp> {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          supportedLocales: const <Locale>[
-            Locale('zh', 'CN'),
-            Locale('en', 'US'),
-          ],
+          supportedLocales: const <Locale>[Locale('zh', 'CN'), Locale('en', 'US')],
           locale: const Locale('zh', 'CN'),
-          // GlassScaffold 不是 Material 的 Scaffold，Text 没有 Material 祖先时
-          // Flutter 会给文字打黄色下划线警告。这里补一层透明 Material 消除它。
-          builder: (BuildContext context, Widget? child) => Material(
-            type: MaterialType.transparency,
-            child: CupertinoTheme(
-              data: const CupertinoThemeData(primaryColor: kAccentColor),
-              child: child ?? const SizedBox.shrink(),
+          // Cupertino 组件的强调色与页面转场
+          builder: (BuildContext context, Widget? child) => CupertinoTheme(
+            data: CupertinoThemeData(
+              brightness: Theme.of(context).brightness,
+              primaryColor: DSColors.blue,
+              barBackgroundColor: DSColors.of(context).canvas,
+              textTheme: const CupertinoTextThemeData(),
             ),
+            child: child ?? const SizedBox.shrink(),
           ),
           home: ListenableBuilder(
             listenable: _controller,
@@ -93,17 +89,17 @@ class _DeepSeekGlassAppState extends State<DeepSeekGlassApp> {
   }
 
   ThemeData _buildTheme(Brightness brightness) {
+    final DSColors ds = brightness == Brightness.dark ? DSColors.dark : DSColors.light;
     final ColorScheme scheme = ColorScheme.fromSeed(
       seedColor: DSColors.blue,
       brightness: brightness,
     );
-    final DSColors ds = brightness == Brightness.dark ? DSColors.dark : DSColors.light;
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
       colorScheme: scheme,
       scaffoldBackgroundColor: ds.canvas,
-      splashFactory: InkSparkle.splashFactory,
+      splashFactory: NoSplash.splashFactory,
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: <TargetPlatform, PageTransitionsBuilder>{
           TargetPlatform.android: CupertinoPageTransitionsBuilder(),
@@ -114,41 +110,32 @@ class _DeepSeekGlassAppState extends State<DeepSeekGlassApp> {
   }
 }
 
-/// 启动瞬间的极简占位页。
 class _BootSplash extends StatelessWidget {
   const _BootSplash();
 
   @override
   Widget build(BuildContext context) {
-    final AppWallpaper wallpaper = kWallpapers[0];
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: wallpaper.colors,
-          begin: wallpaper.begin ?? Alignment.topLeft,
-          end: wallpaper.end ?? Alignment.bottomRight,
-        ),
-      ),
-      child: const Center(
+    final bool dark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+    final DSColors c = dark ? DSColors.dark : DSColors.light;
+    return ColoredBox(
+      color: c.canvas,
+      child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
+            Container(
+              width: 58,
+              height: 58,
+              decoration: const BoxDecoration(color: DSColors.blue, shape: BoxShape.circle),
+              child: const Icon(Icons.auto_awesome, color: Color(0xFFFFFFFF), size: 28),
+            ),
+            const SizedBox(height: 18),
             Text(
               'DeepSeek',
               style: TextStyle(
-                fontSize: 30,
+                fontSize: 22,
                 fontWeight: FontWeight.w700,
-                color: Colors.white,
-                letterSpacing: 0.5,
-              ),
-            ),
-            SizedBox(height: 18),
-            SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Colors.white70,
+                color: c.textPrimary,
               ),
             ),
           ],

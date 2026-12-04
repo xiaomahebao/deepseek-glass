@@ -1,7 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../core/app_settings.dart';
 import '../core/deepseek_theme.dart';
@@ -15,13 +14,7 @@ import '../widgets/message_bubble.dart';
 import '../widgets/pressable.dart';
 import 'settings_screen.dart';
 
-/// 主对话页。
-///
-/// 性能要点：
-/// - 外层不监听 controller，避免流式输出时把顶栏玻璃按钮一起重建；
-/// - 只有 body（消息列表 + 输入条）跟随刷新；
-/// - 关闭逐帧内容采样与滚动边缘模糊；
-/// - 只有最后一条消息做入场动画。
+/// 主对话页，iOS 观感（Cupertino 导航栏 + 原生列表手感）。
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key, required this.controller});
 
@@ -69,11 +62,18 @@ class _ChatScreenState extends State<ChatScreen> {
     final String? err = widget.controller.lastError;
     if (err != null && mounted) {
       widget.controller.clearError();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      showCupertinoDialog<void>(
+        context: context,
+        builder: (BuildContext ctx) => CupertinoAlertDialog(
+          title: const Text('提示'),
           content: Text(err),
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 3),
+          actions: <Widget>[
+            CupertinoDialogAction(
+              isDefaultAction: true,
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('好'),
+            ),
+          ],
         ),
       );
     }
@@ -87,22 +87,12 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     final DSColors c = DSColors.of(context);
-    // GlassScaffold 不给 body 让位，自己留出「状态栏 + 工具栏」
-    final double systemTop = MediaQuery.paddingOf(context).top;
-    final double topSpace = (systemTop > 8 ? systemTop : 28) + 44;
 
-    return GlassScaffold(
-      background: _background(c),
-      contentAwareBrightness: false,
-      edgeFade: false,
-      resizeToAvoidBottomInset: false,
-      appBar: GlassAppBar(
-        centerTitle: true,
-        leading: GlassIconButton(
-          icon: Icon(Icons.menu_rounded, size: 20, color: c.textSecondary),
-          onPressed: () => showConversationDrawer(context, widget.controller),
-        ),
-        title: Row(
+    return CupertinoPageScaffold(
+      backgroundColor: c.canvas,
+      navigationBar: CupertinoNavigationBar(
+        automaticallyImplyLeading: false,
+        middle: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Container(
@@ -115,125 +105,126 @@ class _ChatScreenState extends State<ChatScreen> {
             Text(
               'DeepSeek',
               style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
                 color: c.textPrimary,
-                letterSpacing: -0.2,
               ),
             ),
           ],
         ),
-        actions: <Widget>[
-          GlassIconButton(
-            icon: Icon(Icons.add_rounded, size: 22, color: c.textSecondary),
-            onPressed: () => widget.controller.newConversation(),
-          ),
-          GlassIconButton(
-            icon: Icon(Icons.tune_rounded, size: 20, color: c.textSecondary),
-            onPressed: () => Navigator.of(context).push(
-              CupertinoPageRoute<void>(
-                builder: (BuildContext _) => SettingsScreen(controller: widget.controller),
+        leading: CupertinoButton(
+          padding: EdgeInsets.zero,
+          minimumSize: const Size(40, 40),
+          onPressed: () => _openDrawer(context),
+          child: Icon(Icons.menu_rounded, size: 22, color: c.textSecondary),
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            CupertinoButton(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(40, 40),
+              onPressed: () => widget.controller.newConversation(),
+              child: Icon(Icons.add_rounded, size: 24, color: c.textSecondary),
+            ),
+            CupertinoButton(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(40, 40),
+              onPressed: () => Navigator.of(context).push(
+                CupertinoPageRoute<void>(
+                  builder: (BuildContext _) => SettingsScreen(controller: widget.controller),
+                ),
               ),
+              child: Icon(Icons.tune_rounded, size: 21, color: c.textSecondary),
+            ),
+          ],
+        ),
+        backgroundColor: c.canvas.withValues(alpha: 0.94),
+        border: Border(bottom: BorderSide(color: c.divider, width: 0.5)),
+        transitionBetweenRoutes: false,
+      ),
+      child: Column(
+        children: <Widget>[
+          Expanded(
+            child: ListenableBuilder(
+              listenable: widget.controller,
+              builder: (BuildContext context, Widget? _) {
+                final Conversation? conv = widget.controller.currentConversation;
+                final List<ChatMessage> messages =
+                    _demo ?? conv?.messages ?? <ChatMessage>[];
+                if (messages.isEmpty) {
+                  return _EmptyState(
+                    colors: c,
+                    onPreview: _showDemo,
+                    onPick: (String text) {
+                      _input.text = text;
+                      _input.selection = TextSelection.fromPosition(
+                        TextPosition(offset: text.length),
+                      );
+                    },
+                    suggestions: _suggestions,
+                  );
+                }
+                return ListView.builder(
+                  controller: _scroll,
+                  physics: const BouncingScrollPhysics(
+                    parent: AlwaysScrollableScrollPhysics(),
+                  ),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                  itemCount: messages.length + (_demo != null ? 1 : 0),
+                  itemBuilder: (BuildContext context, int index) {
+                    if (_demo != null && index == 0) return _demoBanner(c);
+                    final ChatMessage message = messages[index - (_demo != null ? 1 : 0)];
+                    final bool last =
+                        index == messages.length + (_demo != null ? 1 : 0) - 1;
+                    return _MessageEntrance(
+                      key: ValueKey<String>(message.id),
+                      animate: last && !message.isStreaming,
+                      child: Pressable(
+                        onLongPress: () => _longPressMessage(context, message),
+                        child: MessageBubble(
+                          message: message,
+                          isLast: last,
+                          onCopy: () => _copy(context, message.content),
+                          onRegenerate: last ? widget.controller.regenerate : null,
+                          onDelete: () => widget.controller.deleteMessage(message.id),
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+          ListenableBuilder(
+            listenable: widget.controller,
+            builder: (BuildContext context, Widget? _) => ChatInputBar(
+              controller: widget.controller,
+              textController: _input,
+              onSend: (String text) {
+                HapticFeedback.mediumImpact();
+                _followBottom = true;
+                widget.controller.send(text);
+              },
             ),
           ),
         ],
       ),
-      body: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-        child: ListenableBuilder(
-          listenable: widget.controller,
-          builder: (BuildContext context, Widget? _) {
-            final Conversation? conv = widget.controller.currentConversation;
-            final List<ChatMessage> messages =
-                _demo ?? conv?.messages ?? <ChatMessage>[];
-            final bool lastIsStreaming =
-                messages.isNotEmpty && messages.last.isStreaming;
-
-            return Column(
-              children: <Widget>[
-                if (_demo != null) _demoBanner(c),
-                Expanded(
-                  child: messages.isEmpty
-                      ? _EmptyState(
-                          colors: c,
-                          topSpace: topSpace,
-                          onPreview: _showDemo,
-                          onPick: (String text) {
-                            _input.text = text;
-                            _input.selection = TextSelection.fromPosition(
-                              TextPosition(offset: text.length),
-                            );
-                          },
-                          suggestions: _suggestions,
-                        )
-                      : ListView.builder(
-                          controller: _scroll,
-                          physics: const BouncingScrollPhysics(
-                            parent: AlwaysScrollableScrollPhysics(),
-                          ),
-                          padding: EdgeInsets.fromLTRB(16, topSpace + 6, 16, 20),
-                          itemCount: messages.length,
-                          itemBuilder: (BuildContext context, int index) {
-                            final ChatMessage message = messages[index];
-                            final bool last = index == messages.length - 1;
-                            return _MessageEntrance(
-                              key: ValueKey<String>(message.id),
-                              animate: last && !lastIsStreaming,
-                              child: Pressable(
-                                onLongPress: () => _longPressMessage(context, message),
-                                child: MessageBubble(
-                                  message: message,
-                                  isLast: last,
-                                  onCopy: () => _copy(context, message.content),
-                                  onRegenerate: last ? widget.controller.regenerate : null,
-                                  onDelete: () =>
-                                      widget.controller.deleteMessage(message.id),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                ),
-                if (!_followBottom && messages.isNotEmpty && _demo == null)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 16, bottom: 6),
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: _ScrollToBottom(
-                        onTap: () {
-                          setState(() => _followBottom = true);
-                          if (!_scroll.hasClients) return;
-                          _scroll.animateTo(
-                            _scroll.position.maxScrollExtent,
-                            duration: const Duration(milliseconds: 300),
-                            curve: Curves.easeOutCubic,
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                ChatInputBar(
-                  controller: widget.controller,
-                  textController: _input,
-                  onSend: (String text) {
-                    HapticFeedback.mediumImpact();
-                    _followBottom = true;
-                    widget.controller.send(text);
-                  },
-                ),
-              ],
-            );
-          },
-        ),
-      ),
     );
   }
 
+  Future<void> _openDrawer(BuildContext context) =>
+      showConversationDrawer(context, widget.controller);
+
   Widget _demoBanner(DSColors c) {
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-      color: c.blueSoft,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: c.blueSoft,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: c.blueBorder),
+      ),
       child: Row(
         children: <Widget>[
           const Icon(Icons.visibility_outlined, size: 14, color: DSColors.blue),
@@ -244,8 +235,10 @@ class _ChatScreenState extends State<ChatScreen> {
               style: TextStyle(fontSize: 12, color: c.textSecondary),
             ),
           ),
-          Pressable(
-            onTap: () => setState(() => _demo = null),
+          CupertinoButton(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(36, 24),
+            onPressed: () => setState(() => _demo = null),
             child: const Text(
               '退出',
               style: TextStyle(
@@ -291,8 +284,7 @@ class _ChatScreenState extends State<ChatScreen> {
               '    return quick_sort(left) + mid + quick_sort(right)\n'
               '```\n\n'
               '- 空间：这个写法 O(n)，原地版本可做到 O(log n)\n'
-              '- 稳定性：不稳定\n'
-              '- 工程上通常随机取基准，避免最坏情况',
+              '- 稳定性：不稳定',
         ),
         ChatMessage(
           id: 'demo-u2',
@@ -320,54 +312,48 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _longPressMessage(BuildContext context, ChatMessage message) async {
     final DSColors c = DSColors.of(context);
-    await showModalBottomSheet<void>(
+    HapticFeedback.mediumImpact();
+    await showCupertinoModalPopup<void>(
       context: context,
-      backgroundColor: Colors.transparent,
-      builder: (BuildContext ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              _SheetAction(
-                colors: c,
-                icon: Icons.copy_rounded,
-                label: '复制',
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  _copy(context, message.content);
-                },
-              ),
-              _SheetAction(
-                colors: c,
-                icon: Icons.delete_outline_rounded,
-                label: '删除这条消息',
-                destructive: true,
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  widget.controller.deleteMessage(message.id);
-                },
-              ),
-            ],
+      builder: (BuildContext ctx) => CupertinoActionSheet(
+        actions: <Widget>[
+          CupertinoActionSheetAction(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              _copy(context, message.content);
+            },
+            child: const Text('复制'),
           ),
+          CupertinoActionSheetAction(
+            isDestructiveAction: true,
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              widget.controller.deleteMessage(message.id);
+            },
+            child: const Text('删除这条消息'),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: const Text('取消'),
         ),
       ),
     );
+    // 避免未使用告警
+    if (!mounted) return;
+    c.textPrimary;
   }
 
   Future<void> _copy(BuildContext context, String text) async {
     if (text.isEmpty) return;
     await Clipboard.setData(ClipboardData(text: text));
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('已复制'),
-        duration: Duration(milliseconds: 1200),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    HapticFeedback.selectionClick();
   }
 
+  // 保留壁纸能力（索引 0 为纯净画布）
+  // ignore: unused_element
   Widget _background(DSColors c) {
     final AppSettings s = widget.controller.settings;
     if (s.wallpaperIndex <= 0) return ColoredBox(color: c.canvas);
@@ -387,14 +373,12 @@ class _ChatScreenState extends State<ChatScreen> {
 class _EmptyState extends StatelessWidget {
   const _EmptyState({
     required this.colors,
-    required this.topSpace,
     required this.onPick,
     required this.onPreview,
     required this.suggestions,
   });
 
   final DSColors colors;
-  final double topSpace;
   final ValueChanged<String> onPick;
   final VoidCallback onPreview;
   final List<String> suggestions;
@@ -402,17 +386,17 @@ class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(24, topSpace + 10, 24, 24),
+      padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Container(
-            width: 54,
-            height: 54,
+            width: 52,
+            height: 52,
             decoration: const BoxDecoration(color: DSColors.blue, shape: BoxShape.circle),
-            child: const Icon(Icons.auto_awesome, color: Color(0xFFFFFFFF), size: 26),
+            child: const Icon(Icons.auto_awesome, color: Color(0xFFFFFFFF), size: 25),
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 20),
           Text(
             '有什么可以帮你？',
             style: TextStyle(
@@ -423,12 +407,12 @@ class _EmptyState extends StatelessWidget {
               color: colors.textPrimary,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             '用自己的 API Key 直连 DeepSeek',
             style: TextStyle(fontSize: 14, color: colors.textSecondary),
           ),
-          const SizedBox(height: 26),
+          const SizedBox(height: 24),
           Pressable(
             onTap: onPreview,
             child: Container(
@@ -507,73 +491,6 @@ class _MessageEntrance extends StatelessWidget {
         child: Opacity(opacity: v, child: c),
       ),
       child: child,
-    );
-  }
-}
-
-class _ScrollToBottom extends StatelessWidget {
-  const _ScrollToBottom({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final DSColors c = DSColors.of(context);
-    return Pressable(
-      onTap: onTap,
-      scale: 0.92,
-      child: Container(
-        width: 34,
-        height: 34,
-        decoration: BoxDecoration(
-          color: c.surface2,
-          shape: BoxShape.circle,
-          border: Border.all(color: c.divider),
-        ),
-        child: Icon(Icons.keyboard_arrow_down_rounded, size: 19, color: c.textSecondary),
-      ),
-    );
-  }
-}
-
-class _SheetAction extends StatelessWidget {
-  const _SheetAction({
-    required this.colors,
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.destructive = false,
-  });
-
-  final DSColors colors;
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool destructive;
-
-  @override
-  Widget build(BuildContext context) {
-    final Color fg = destructive ? colors.error : colors.textPrimary;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Pressable(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-          decoration: BoxDecoration(
-            color: colors.surface1,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: colors.divider),
-          ),
-          child: Row(
-            children: <Widget>[
-              Icon(icon, size: 19, color: fg),
-              const SizedBox(width: 12),
-              Text(label, style: TextStyle(fontSize: 15, color: fg)),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
